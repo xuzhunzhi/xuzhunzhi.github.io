@@ -10,44 +10,43 @@
     <% if (pinned.length) { %>
     <section class="pinned-panel">
       <div class="sec-hd"><span class="sec-num">pin</span><span class="sec-title">置顶</span><span class="sec-line"></span></div>
-      <div class="pinned-wrap">
-        <div class="pinned-track" id="pinnedTrack">
+      <div class="pinned-grid <%= pinned.length === 1 ? 'is-single' : '' %>" id="pinnedTrack">
         <% pinned.forEach(function(it){ if(it.type==='post'){ var post=null; site.posts.filter(function(p){return (p.source||'').indexOf(it.file)>-1}).each(function(p){if(!post)post=p}); if(post){ %>
-          <a class="pin-card" href="<%= url_for(post.path) %>">
-            <div class="pin-head"><div class="pin-title"><%= post.title %></div><span class="pin-kind">文章</span></div>
+          <a class="pin-item" href="<%= url_for(post.path) %>">
+            <div class="pin-meta-row"><span class="pin-kind">文章</span><span class="pin-dot">·</span><span class="pin-meta"><%= date(post.date,'YYYY-MM-DD') %></span></div>
+            <div class="pin-title"><%= post.title %></div>
             <div class="pin-desc"><%= post.description || strip_html(post.content).substring(0,80) %></div>
-            <div class="pin-meta"><%= date(post.date,'YYYY-MM-DD') %></div>
           </a>
         <% } } else if(it.type==='dynamic'){ var dyn=(site.data.dynamics||[])[it.index]; if(dyn){ %>
-          <div class="pin-card" onclick="openMoment(<%= it.index %>)">
-            <div class="pin-head"><div class="pin-title">动态</div><span class="pin-kind">动态</span></div>
+          <div class="pin-item" onclick="openMoment(<%= it.index %>)">
+            <div class="pin-meta-row"><span class="pin-kind">动态</span><span class="pin-dot">·</span><span class="pin-meta"><%= String(dyn.date || '').slice(0, 10) %></span></div>
+            <% if(dyn.title){ %><div class="pin-title"><%= dyn.title %></div><% } %>
             <div class="pin-text"><%= dyn.text %></div>
-            <div class="pin-meta"><%= dyn.date || '' %></div>
-            <% if(dyn.image){ %><img class="pin-img" src="<%= dyn.image %>" alt="" loading="lazy"><% } %>
           </div>
         <% } } }) %>
-        </div>
-        <button class="pin-nav pin-prev" onclick="pinScroll(-1)" aria-label="上一个">‹</button>
-        <button class="pin-nav pin-next" onclick="pinScroll(1)" aria-label="下一个">›</button>
       </div>
     </section>
     <% } %>
-
   </div>
 
   <aside class="home-side">
     <div class="author-card">
-      <img class="author-avatar" src="/images/avatar.jpg" alt="<%= siteMeta.authorName || '流浪猫不是LLM' %>">
-      <div class="author-name"><%= siteMeta.authorName || '流浪猫不是LLM' %></div>
-      <div class="author-bio">我习于冷，志于成冰</div>
-      <% var articleCount = site.posts.length; var dynCount = (site.data.dynamics || []).length; %>
-      <% var photoCount = 0; (site.data.gallery && site.data.gallery.albums || []).forEach(function(a){ (a.images||[]).forEach(function(im){ photoCount++; }); }); %>
+      <div class="author-head">
+        <img class="author-avatar" src="/images/avatar.jpg" alt="<%= siteMeta.authorName || '幼儿班的小超超' %>">
+        <div class="author-identity">
+          <div class="author-name"><%= siteMeta.authorName || '幼儿班的小超超' %></div>
+          <div class="author-bio"><%= siteMeta.authorBio || '我习于冷，志于成冰' %></div>
+        </div>
+        <a class="author-follow author-follow-compact" href="https://github.com/xuzhunzhi" target="_blank" rel="noopener" aria-label="GitHub"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>Follow</span></a>
+      </div>
+      <% var articleCount = site.posts.length; var dynCount = (site.data.dynamics || []).length + (siteMeta.coffeeLogs || []).length + (siteMeta.computerLogs || []).length; %>
+      <% var photoCount = 0; (site.data.gallery && site.data.gallery.albums || []).forEach(function(a){ (a.images||[]).forEach(function(){ photoCount++; }); }); %>
       <div class="author-stats">
         <div class="author-stat"><span class="num"><%= articleCount %></span><span class="lbl">文章</span></div>
         <div class="author-stat"><span class="num"><%= dynCount %></span><span class="lbl">动态</span></div>
         <div class="author-stat"><span class="num"><%= photoCount %></span><span class="lbl">照片</span></div>
       </div>
-      <a class="author-follow" href="https://github.com/xuzhunzhi" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>Follow Me</span></a>
+      <a class="author-follow author-follow-full" href="https://github.com/xuzhunzhi" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>Follow Me</span></a>
     </div>
   </aside>
 </div>
@@ -118,23 +117,38 @@
   <div class="sec-hd"><span class="sec-num">feed</span><span class="sec-title">Latest</span><span class="sec-line"></span></div>
 
   <div class="feed-list">
-    <% var feedItems = []; %>
-    <% site.posts.sort('date', -1).each(function(post){ feedItems.push({ kind:'post', key: post.date.format('YYYY-MM-DD HH:mm'), post: post }); }); %>
-    <% (site.data.dynamics || []).forEach(function(d){ var dk = (d.date||''); if (dk.length <= 10) dk = dk + ' 00:00'; feedItems.push({ kind:'dyn', key: dk, dyn: d }); }); %>
-    <% feedItems.sort(function(a,b){ return b.key.localeCompare(a.key); }); %>
-    <% var feedTop = feedItems.slice(0, 12); %>
+    <%
+      var tagLabels = { note: '动态', coffee: '饮品', teardown: '拆机' };
+      var feedItems = [];
+      site.posts.sort('date', -1).each(function(post){
+        feedItems.push({ kind:'post', key: post.date.format('YYYY-MM-DD HH:mm'), post: post });
+      });
+      (site.data.dynamics || []).forEach(function(d){
+        var dk = String(d.date || '');
+        if (dk.length <= 10) dk = dk + ' 00:00';
+        feedItems.push({ kind:'dyn', tag: d.tag || 'note', key: dk, dyn: d });
+      });
+      feedItems.sort(function(a,b){ return b.key.localeCompare(a.key); });
+      var feedTop = feedItems.slice(0, 12);
+    %>
     <% if (feedTop.length) { %>
       <% feedTop.forEach(function(it){ %>
         <% if (it.kind === 'post') { %>
-          <article class="post-card">
+          <article class="post-card" onclick="if(!event.target.closest('a'))(window.pjaxGo?pjaxGo('<%= url_for(it.post.path) %>'):location.href='<%= url_for(it.post.path) %>')">
             <span class="post-date"><%= date(it.post.date, 'YYYY-MM-DD') %></span>
+            <span class="feed-badge" data-kind="post">文章</span>
             <h2 class="post-title"><a href="<%= url_for(it.post.path) %>"><%= it.post.title %></a></h2>
             <span class="post-arrow">→</span>
           </article>
-        <% } else { %>
-          <article class="post-card" onclick="location.href='<%= url_for('/dynamics/') %>'">
-            <span class="post-date"><%= it.dyn.date || '' %></span>
-            <h2 class="post-title feed-dyn"><a href="<%= url_for('/dynamics/') %>"><%= it.dyn.text %></a></h2>
+        <% } else {
+          var dynLines = String(it.dyn.text || '').split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+          var dynFirstLine = dynLines[0] || '';
+          var dynSummary = it.dyn.title ? it.dyn.title : (dynFirstLine + (dynLines.length > 1 ? ' …' : ''));
+        %>
+          <article class="post-card" onclick="if(!event.target.closest('a'))(window.pjaxGo?pjaxGo('<%= url_for('/dynamics/') %>'):location.href='<%= url_for('/dynamics/') %>')">
+            <span class="post-date"><%= String(it.dyn.date || '').slice(0, 10) %></span>
+            <span class="feed-badge" data-kind="<%= it.tag %>"><%= tagLabels[it.tag] || '动态' %></span>
+            <h2 class="post-title feed-dyn"><a href="<%= url_for('/dynamics/') %>"><%= dynSummary %></a></h2>
             <span class="post-arrow">→</span>
           </article>
         <% } %>

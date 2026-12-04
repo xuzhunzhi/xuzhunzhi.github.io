@@ -32,18 +32,21 @@
   <% if(activeAnime.length){ activeAnime.forEach(function(w){ animeCard(w,watching.indexOf(w),false); }); } else { %><p class="empty">暂无在追的番。</p><% } %>
 </div>
 
-<div class="anime-preparing-head"><div class="sec-hd"><span class="sec-num">preparing</span><span class="sec-title">准备追的番</span><span class="sec-line"></span></div><span class="anime-archive-count"><%= preparingAnime.length %> 部</span></div>
+<% if(preparingAnime.length){ %>
+<div class="anime-section-head"><div class="sec-hd"><span class="sec-num">preparing</span><span class="sec-title">准备追的番</span><span class="sec-line"></span></div><span class="anime-archive-count"><%= preparingAnime.length %> 部</span></div>
 <div class="watching-grid watching-preparing">
-  <% if(preparingAnime.length){ preparingAnime.forEach(function(w){ animeCard(w,watching.indexOf(w),false); }); } else { %><p class="empty anime-empty-preparing">还没有准备追的番。</p><% } %>
+  <% preparingAnime.forEach(function(w){ animeCard(w,watching.indexOf(w),false); }); %>
 </div>
+<% } %>
 
-<div class="anime-archive-head"><div class="sec-hd"><span class="sec-num">archive</span><span class="sec-title">归档</span><span class="sec-line"></span></div><span class="anime-archive-count"><%= finishedAnime.length %> 部</span></div>
+<div class="anime-section-head"><div class="sec-hd"><span class="sec-num">archive</span><span class="sec-title">归档</span><span class="sec-line"></span></div><span class="anime-archive-count"><%= finishedAnime.length %> 部</span></div>
 <div class="watching-grid watching-archive">
   <% if(finishedAnime.length){ finishedGroups.forEach(function(group,gi){ if(group.name){ var first=group.items[0]; var seriesId='anime-series-'+gi; %>
     <article class="watching-card anime-collection-card">
       <a class="watching-cover-link anime-collection-cover-link" href="<%= first.pageUrl||'#' %>" target="_blank" rel="noopener" aria-label="在萌娘百科查看合集中的作品">
         <% if(first.cover){ %><span class="watching-cover-backdrop" aria-hidden="true" style="background-image:url('<%= first.cover %>')"></span><% } %>
-        <span class="anime-collection-stack"><% group.items.slice(0,3).forEach(function(entry,si){ %><span class="anime-collection-stack-cover stack-<%= si %>"><% if(entry.cover){ %><img src="<%= entry.cover %>" alt="" loading="lazy"><% } else { %><span class="watching-cover-empty"><span>♪</span></span><% } %></span><% }); %></span>
+        <% var stackCovers=[], seenCovers={}; group.items.forEach(function(entry){ var c=String(entry.cover||''); if(c && !seenCovers[c]){ seenCovers[c]=1; stackCovers.push(entry); } }); if(stackCovers.length<3){ group.items.forEach(function(entry){ if(stackCovers.length<3 && stackCovers.indexOf(entry)<0) stackCovers.push(entry); }); } stackCovers=stackCovers.slice(0,3); %>
+        <span class="anime-collection-stack"><% stackCovers.forEach(function(entry,si){ %><span class="anime-collection-stack-cover stack-<%= si %>"><% if(entry.cover){ %><img src="<%= entry.cover %>" alt="" loading="lazy"><% } else { %><span class="watching-cover-empty"><span>♪</span></span><% } %></span><% }); %></span>
       </a>
       <button class="watching-body anime-collection-body" onclick="toggleAnimeSeries('<%= seriesId %>',this)">
         <span class="watching-title"><span class="watching-title-text"><%= group.name %></span></span>

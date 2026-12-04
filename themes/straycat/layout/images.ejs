@@ -16,7 +16,7 @@
     <% } else { %>
       <div class="image-timeline-layout">
         <aside class="image-timeline-index" aria-label="时间线目录">
-          <button type="button" class="image-timeline-index-label" onclick="openTimelineMonthMenu()" aria-expanded="false"><span aria-hidden="true">▦</span><span>时间目录</span></button>
+          <button type="button" class="image-timeline-index-label" onclick="openTimelineMonthMenu()" aria-expanded="false"><span class="timeline-index-glyph" aria-hidden="true">▦</span><span>时间目录</span></button>
           <nav>
             <% Object.keys(months).sort(function(a,b){return b.localeCompare(a);}).forEach(function(key, index){ var anchor='image-month-'+key.replace(/[^0-9A-Za-z_-]/g,'-'); %><a href="#<%= anchor %>" data-target="<%= anchor %>" data-month="<%= key %>"<% if(index===0){ %> class="active" aria-current="location"<% } %>><%= key.replace('-', ' 年 ') %> 月</a><% }); %>
           </nav>
@@ -24,7 +24,7 @@
         <div class="image-timeline">
         <% Object.keys(months).sort(function(a,b){return b.localeCompare(a);}).forEach(function(key){ var dayGroups={}; months[key].forEach(function(im){var day=im.date.slice(8)||'—';if(!dayGroups[day])dayGroups[day]=[];dayGroups[day].push(im);}); %>
           <section class="image-month" id="image-month-<%= key.replace(/[^0-9A-Za-z_-]/g,'-') %>"><div class="image-month-label"><%= key.replace('-', ' 年 ') %> 月</div><div class="image-month-list">
-            <% Object.keys(dayGroups).sort(function(a,b){return b.localeCompare(a);}).forEach(function(day){ var dayAnchor='image-day-'+key.replace(/[^0-9A-Za-z_-]/g,'-')+'-'+String(day).replace(/[^0-9A-Za-z_-]/g,'-'); %><div class="image-day-row" id="<%= dayAnchor %>"><time><%= day %><small>日</small></time><div class="image-day-images"><% dayGroups[day].forEach(function(im){ %><figure class="image-timeline-media" onclick="openLightbox('<%= im.src %>')"><img src="<%= im.src %>" alt="<%= im.caption %>" loading="lazy" onerror="this.classList.add('ph')"><figcaption><%= im.caption %></figcaption></figure><% }); %></div></div><% }); %>
+            <% Object.keys(dayGroups).sort(function(a,b){return b.localeCompare(a);}).forEach(function(day){ var dayAnchor='image-day-'+key.replace(/[^0-9A-Za-z_-]/g,'-')+'-'+String(day).replace(/[^0-9A-Za-z_-]/g,'-'); %><div class="image-day-row" id="<%= dayAnchor %>"><time><%= day %><small>日</small></time><div class="image-day-images"><% dayGroups[day].forEach(function(im){ var cap=String(im.caption||'').trim(); var hideCap=!cap||/^(IMG|DSC|PXL|MVIMG|Screenshot|WXWork|mmexport)[_-]?\d/i.test(cap); %><figure class="image-timeline-media" onclick="openLightbox('<%= im.src %>')"><img src="<%= im.src %>" alt="<%= hideCap ? '' : cap %>" loading="lazy" onerror="this.classList.add('ph')"><% if(!hideCap){ %><figcaption><%= cap %></figcaption><% } %></figure><% }); %></div></div><% }); %>
           </div></section>
         <% }) %>
         </div>
