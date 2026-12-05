@@ -52,9 +52,46 @@ jobs:
         working-directory: studio
         run: npx tauri android build --apk --target aarch64
 
+      - name: Sign Android APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          RAW_APK=$(find studio/src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -n 1)
+          echo "Signing APK: $RAW_APK with build-tools $BUILD_TOOLS"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+            KS_PASS="${ANDROID_KEYSTORE_PASS:-straycat}"
+            KS_ALIAS="${ANDROID_KEY_ALIAS:-straycat}"
+            echo "Using repository secret keystore (alias: $KS_ALIAS)"
+          else
+            KS_PASS="straycat-temp-pass"
+            KS_ALIAS="straycat"
+            keytool -genkey -v -keystore release.keystore -alias "$KS_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -dname "CN=Straycat Studio, OU=Personal, O=Straycat, L=CN, ST=CN, C=CN"
+            echo "No ANDROID_KEYSTORE_BASE64 secret found; generated temporary self-signed keystore"
+          fi
+
+          mkdir -p dist-apk
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$RAW_APK" dist-apk/aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "$KS_ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$KS_PASS" \
+            --out dist-apk/straycat-studio-arm64-signed.apk \
+            dist-apk/aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose dist-apk/straycat-studio-arm64-signed.apk
+          rm -f dist-apk/aligned.apk release.keystore
+
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: straycat-studio-android-apk
-          path: studio/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: dist-apk/straycat-studio-arm64-signed.apk
           if-no-files-found: error
