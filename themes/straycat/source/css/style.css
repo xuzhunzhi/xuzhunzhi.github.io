@@ -172,6 +172,23 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
 .site-nav a.is-active{color:var(--accent)}
 .site-nav a:hover::after,
 .site-nav a.is-active::after{transform:scaleX(1)}
+.site-nav a.nav-icon-link{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:28px;
+  height:28px;
+  padding:0;
+  margin-left:-8px;
+  border:1px solid transparent;
+  border-radius:var(--r-sm);
+  color:var(--text-m);
+  transition:color .22s ease,border-color .22s ease,background .22s ease,transform .18s ease;
+}
+.site-nav a.nav-icon-link::after{display:none}
+.site-nav a.nav-icon-link svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.site-nav a.nav-icon-link:hover{color:var(--accent);border-color:var(--border-accent);background:var(--accent-soft);transform:translateY(-1px)}
+.site-nav a.nav-icon-link:active{transform:translateY(0)}
 
 /* ===== 移动端底部 Dock ===== */
 .mobile-dock{display:none}
