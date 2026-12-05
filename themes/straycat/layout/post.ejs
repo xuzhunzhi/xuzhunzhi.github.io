@@ -27,5 +27,34 @@
   }
   window.addEventListener('load',alignToc); window.addEventListener('resize',alignToc); alignToc();
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(alignToc);
+
+  /* 文章目录 ScrollSpy：滚动高亮当前阅读章节 */
+  var links=Array.prototype.slice.call(toc.querySelectorAll('.toc-link[href^="#"]'));
+  var entries=links.map(function(link){
+    var id=''; try{ id=decodeURIComponent((link.getAttribute('href')||'').slice(1)); }catch(e){}
+    var el=id?document.getElementById(id):null;
+    return el?{link:link,el:el}:null;
+  }).filter(Boolean);
+  if(entries.length){
+    var ticking=false;
+    function updateActive(){
+      ticking=false;
+      if(!document.body.contains(toc)){ window.removeEventListener('scroll',onScroll); return; }
+      var y=window.scrollY+120, cur=entries[0];
+      for(var i=0;i<entries.length;i++){
+        var top=entries[i].el.getBoundingClientRect().top+window.scrollY;
+        if(top<=y) cur=entries[i]; else break;
+      }
+      entries.forEach(function(item){
+        var active=item===cur;
+        item.link.classList.toggle('is-active',active);
+        if(active) item.link.setAttribute('aria-current','location');
+        else item.link.removeAttribute('aria-current');
+      });
+    }
+    function onScroll(){ if(!ticking){ ticking=true; requestAnimationFrame(updateActive); } }
+    window.addEventListener('scroll',onScroll,{passive:true});
+    updateActive();
+  }
 })();
 </script>

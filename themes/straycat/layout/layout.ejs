@@ -12,7 +12,7 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-600-normal.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-400-italic.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/dm-mono-latin-400-normal.woff2" crossorigin>
-  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=57">
+  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=58">
 </head>
 <body>
   <div class="pjax-bar" id="pjaxBar" aria-hidden="true"></div>
@@ -53,7 +53,7 @@
   %>
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="<%= url_for('/') %>"><%= siteMeta.headerTitle || 'Shelter' %></a>
+      <a class="brand" href="<%= url_for('/') %>"><%= siteMeta.headerTitle || '避难所' %></a>
       <div class="header-mobile-right">
         <% if (pageKicker) { %><span class="header-page-kicker"><%= pageKicker %></span><% } %>
         <% if (theme.music) { %><button class="header-music-btn" id="headerMusicBtn" onclick="togglePlayer()" title="背景音乐" aria-label="背景音乐"><span class="music-note">♪</span></button><% } %>
@@ -65,6 +65,8 @@
         <a href="<%= url_for('/dynamics/') %>" class="<%= activeNav === 'dynamics' ? 'is-active' : '' %>">动态</a>
         <a href="<%= url_for('/anime/') %>" class="<%= activeNav === 'anime' ? 'is-active' : '' %>">番剧</a>
         <a href="<%= url_for('/about/') %>" class="<%= activeNav === 'about' ? 'is-active' : '' %>">关于</a>
+        <!-- SEARCH_SLOT: 预留站内搜索触发器挂载点（详见 docs/search-roadmap.md） -->
+        <span class="nav-search-slot" id="navSearchSlot" data-search-slot="true" hidden></span>
       </nav>
     </div>
   </header>
@@ -516,6 +518,31 @@
       });
       window.pjaxGo = function(url){ pjaxNavigate(new URL(url, location.origin).href, true); };
       window.addEventListener('popstate', function(){ pjaxNavigate(location.href, false); });
+    })();
+
+    /* 站内搜索预留接口（详见 docs/search-roadmap.md） */
+    (function(){
+      window.StraycatSearch = window.StraycatSearch || {
+        ready: false,
+        indexUrl: '/search.json',
+        slotSelector: '#navSearchSlot',
+        open: null,
+        close: null,
+        register: function(adapter){
+          if(!adapter) return;
+          this.open = adapter.open || null;
+          this.close = adapter.close || null;
+          this.ready = typeof this.open === 'function';
+          var slot = document.querySelector(this.slotSelector);
+          if(slot && this.ready) slot.hidden = false;
+        }
+      };
+      document.addEventListener('keydown', function(e){
+        if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && window.StraycatSearch && window.StraycatSearch.ready){
+          e.preventDefault();
+          window.StraycatSearch.open();
+        }
+      });
     })();
   </script>
 </body>

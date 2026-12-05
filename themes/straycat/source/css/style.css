@@ -50,7 +50,7 @@ body{
   line-height:1.8;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
-  overflow-x:hidden;
+  overflow-x:clip;
 }
 body::before{
   content:'';
@@ -191,6 +191,7 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   transition:color .28s ease,text-shadow .28s ease;
 }
 .hero-title em{font-style:italic;color:var(--accent);transition:color .28s ease,text-shadow .28s ease}
+.hero-title em.zh-accent{font-style:normal}
 .hero-title:hover{color:#fbf5e6;text-shadow:0 0 1px rgba(212,162,78,.92),0 2px 12px rgba(212,162,78,.55),0 0 30px rgba(212,162,78,.38)}
 .hero-title:hover em{color:var(--accent-bright);text-shadow:0 0 2px rgba(229,184,105,.9),0 2px 14px rgba(212,162,78,.65),0 0 32px rgba(212,162,78,.45)}
 .hero-sub{
@@ -278,9 +279,10 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   object-fit:cover;
   border:1px solid var(--border-mid);
   flex-shrink:0;
-  transition:transform .32s cubic-bezier(.22,.61,.36,1),border-color .26s ease,box-shadow .26s ease;
+  filter:brightness(.88) contrast(1.03);
+  transition:transform .32s cubic-bezier(.22,.61,.36,1),border-color .26s ease,box-shadow .26s ease,filter .26s ease;
 }
-.author-avatar:hover{transform:scale(1.05);border-color:var(--border-accent);box-shadow:0 6px 20px rgba(212,162,78,.18)}
+.author-avatar:hover{transform:scale(1.05);border-color:var(--border-accent);box-shadow:0 6px 20px rgba(212,162,78,.18);filter:brightness(1) contrast(1)}
 .author-name{
   font-family:var(--font-serif);
   font-size:22px;
@@ -924,7 +926,9 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
 .post-toc-list .toc-level-2>.toc-link{font-size:13.5px;color:var(--text-b);font-weight:500}
 .post-toc-list .toc-level-3>.toc-link,
 .post-toc-list .toc-level-4>.toc-link{font-size:12.5px;color:var(--text-m)}
-.post-toc-list .toc-link:hover{color:var(--accent);border-left-color:var(--accent)}
+.post-toc-list .toc-link:hover,
+.post-toc-list .toc-link.is-active{color:var(--accent);border-left-color:var(--accent)}
+.post-toc-list .toc-link.is-active{background:rgba(212,162,78,.06);border-radius:0 var(--r-xs) var(--r-xs) 0}
 .post-toc-list .toc-child{margin:3px 0 6px 10px;padding-left:10px;border-left:1px solid var(--border);list-style:none}
 .post-toc-button{display:none;width:100%;justify-content:flex-start;margin-bottom:24px}
 
@@ -1138,9 +1142,10 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   border-radius:50%;
   object-fit:cover;
   border:1px solid var(--border-mid);
-  transition:transform .26s cubic-bezier(.22,.61,.36,1),border-color .24s ease;
+  filter:brightness(.88) contrast(1.03);
+  transition:transform .26s cubic-bezier(.22,.61,.36,1),border-color .24s ease,filter .24s ease;
 }
-.moment:hover .moment-avatar{transform:scale(1.06);border-color:var(--border-accent)}
+.moment:hover .moment-avatar{transform:scale(1.06);border-color:var(--border-accent);filter:brightness(1) contrast(1)}
 .moment-author{font-size:14px;font-weight:500;color:var(--text-p);transition:color .22s ease}
 .moment:hover .moment-author{color:#fff}
 .moment-tag{
@@ -1425,11 +1430,13 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   inset:-8px;
   background-position:center;
   background-size:cover;
-  filter:blur(6px);
-  opacity:.32;
+  filter:blur(8px) brightness(.62);
+  opacity:.22;
   transform:scale(1.06);
   pointer-events:none;
+  transition:opacity .26s ease,filter .26s ease;
 }
+.watching-card:hover .watching-cover-backdrop{opacity:.28;filter:blur(8px) brightness(.72)}
 .watching-cover{
   position:relative;
   z-index:1;
@@ -1438,11 +1445,14 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   object-fit:contain;
   border-radius:var(--r-xs);
   box-shadow:0 12px 24px rgba(0,0,0,.7);
-  transition:transform .25s ease,box-shadow .25s ease;
+  filter:brightness(.9) contrast(1.03);
+  transition:transform .25s ease,box-shadow .25s ease,filter .25s ease;
 }
-.watching-cover-link:hover .watching-cover{
+.watching-cover-link:hover .watching-cover,
+.watching-card:hover .watching-cover{
   transform:translateY(-3px);
   box-shadow:0 18px 30px rgba(0,0,0,.82);
+  filter:brightness(1) contrast(1);
 }
 .watching-cover-link[href^="http"]::after{
   content:"萌娘百科 ↗";
@@ -1551,7 +1561,8 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   box-shadow:0 12px 24px rgba(0,0,0,.62);
   transition:transform .28s cubic-bezier(.2,.82,.24,1),box-shadow .28s ease;
 }
-.anime-collection-stack-cover img{width:100%;height:100%;object-fit:cover}
+.anime-collection-stack-cover img{width:100%;height:100%;object-fit:cover;filter:brightness(.9) contrast(1.03);transition:filter .25s ease}
+.anime-collection-card:hover .anime-collection-stack-cover img{filter:brightness(1) contrast(1)}
 .anime-collection-stack-cover.stack-0{z-index:1;transform:translate(-50%,-50%) translate(-24px,4px) rotate(-10deg) scale(.94)}
 .anime-collection-stack-cover.stack-1{z-index:3;transform:translate(-50%,-50%) rotate(0deg)}
 .anime-collection-stack-cover.stack-2{z-index:2;transform:translate(-50%,-50%) translate(24px,4px) rotate(10deg) scale(.94)}

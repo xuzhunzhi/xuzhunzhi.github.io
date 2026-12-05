@@ -33,7 +33,7 @@
       <aside class="archive-timeline-index" aria-label="文章时间线目录">
         <button type="button" class="archive-timeline-index-label" onclick="openArchiveTimelineCalendar(ARTICLE_CALENDAR_DATA)" aria-label="打开文章时间线日历"><span class="timeline-index-glyph" aria-hidden="true">▦</span><span>时间目录</span></button>
         <nav>
-          <% var articleMonthIndex=0; Object.keys(years).sort(function(a,b){return b-a;}).forEach(function(y){ Object.keys(years[y]).sort(function(a,b){return b-a;}).forEach(function(m){ var target='article-month-'+y+'-'+m, calendarMonth=y+'-'+('0'+m).slice(-2); %><a href="#<%= target %>" data-target="<%= target %>" data-month="<%= calendarMonth %>" onclick="event.preventDefault();openArchiveTimelineCalendar(ARTICLE_CALENDAR_DATA,this.getAttribute('data-month'))"<% if(articleMonthIndex++===0){ %> class="active" aria-current="location"<% } %>><%= y %> 年 <%= m %> 月</a><% }); }); %>
+          <% var articleMonthIndex=0; Object.keys(years).sort(function(a,b){return b-a;}).forEach(function(y){ Object.keys(years[y]).sort(function(a,b){return b-a;}).forEach(function(m){ var target='article-month-'+y+'-'+m, calendarMonth=y+'-'+('0'+m).slice(-2); %><a href="#<%= target %>" data-target="<%= target %>" data-month="<%= calendarMonth %>" onclick="event.preventDefault();openArchiveTimelineCalendar(ARTICLE_CALENDAR_DATA,this.getAttribute('data-month'))"<% if(articleMonthIndex++===0){ %> class="active" aria-current="location"<% } %>><%= y %> 年 <%= ('0' + m).slice(-2) %> 月</a><% }); }); %>
         </nav>
       </aside>
       <div class="articles-timeline">

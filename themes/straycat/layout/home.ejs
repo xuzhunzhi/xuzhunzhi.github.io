@@ -2,7 +2,13 @@
 <div class="home-top">
   <div class="home-left">
     <section class="hero">
-      <h1 class="hero-title"><%= siteMeta.homeTitle || '流浪猫的避难所' %></h1>
+      <%
+        var rawHomeTitle = String(siteMeta.homeTitle || "Straycat's Shelter").trim();
+        var homeTitleParts = /^[A-Za-z0-9'&\-\s]+$/.test(rawHomeTitle) && rawHomeTitle.indexOf(' ') > -1
+          ? [rawHomeTitle.slice(0, rawHomeTitle.lastIndexOf(' ')), rawHomeTitle.slice(rawHomeTitle.lastIndexOf(' ') + 1)]
+          : null;
+      %>
+      <h1 class="hero-title"><% if (homeTitleParts) { %><%= homeTitleParts[0] %> <em><%= homeTitleParts[1] %></em><% } else { %><%= rawHomeTitle %><% } %></h1>
       <p class="hero-sub"><% var homeSubtitleLines = (siteMeta.homeSubtitle || '一只被抛弃在尘世之中的猫。\n感谢尘世还有那些值得猫眷恋的。\n希望这里成为流浪猫的坟茔。').split(/\r?\n/); homeSubtitleLines.forEach(function(line, i){ %><%= line %><% if(i < homeSubtitleLines.length - 1){ %><br><% } %><% }); %></p>
     </section>
 
