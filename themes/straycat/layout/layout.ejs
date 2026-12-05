@@ -12,9 +12,10 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-600-normal.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-400-italic.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/dm-mono-latin-400-normal.woff2" crossorigin>
-  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=52">
+  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=53">
 </head>
 <body>
+  <div class="pjax-bar" id="pjaxBar" aria-hidden="true"></div>
   <%
     var siteMeta = site.data.site || {};
     var authorDisplayName = siteMeta.authorName || '幼儿班的小超超';
@@ -248,7 +249,7 @@
       modal.classList.remove('closing');modal.classList.add('show');lockBody();
     }
     function closeTimelineMenu(){ closeModal(document.getElementById('timelineMenuModal')); }
-    function scrollToContentAnchor(raw){var id=String(raw||'').replace(/^#/,'');try{id=decodeURIComponent(id);}catch(e){}var target=document.getElementById(id);if(!target)return;history.replaceState(null,'','#'+encodeURIComponent(id));var offset=88,top=window.pageYOffset+target.getBoundingClientRect().top-offset;window.scrollTo({top:Math.max(0,top),behavior:'smooth'});}
+    function scrollToContentAnchor(raw){var id=String(raw||'').replace(/^#/,'');try{id=decodeURIComponent(id);}catch(e){}var target=document.getElementById(id);if(!target)return;history.replaceState(null,'','#'+encodeURIComponent(id));var offset=88,top=window.pageYOffset+target.getBoundingClientRect().top-offset;window.scrollTo({top:Math.max(0,top),behavior:'smooth'});target.classList.remove('anchor-pulse');void target.offsetWidth;target.classList.add('anchor-pulse');setTimeout(function(){target.classList.remove('anchor-pulse');},1300);}
     var archiveCalendarState={kind:'',months:{},current:'',view:'month',yearStart:0};
     function archiveCalendarTarget(id){return String(id||'').replace(/[^0-9A-Za-z_-]/g,'-');}
     function setArchiveCalendarHeader(view,key){
@@ -395,10 +396,36 @@
     })();
     document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ closeLightbox(); var mm=document.getElementById('momentModal'); if(mm&&mm.classList.contains('show')) closeMoment(); var am=document.getElementById('albumModal'); if(am&&am.classList.contains('show')) closeAlbum(); var sm=document.getElementById('shareModal'); if(sm&&sm.classList.contains('show')) closeShare(); var an=document.getElementById('animeModal'); if(an&&an.classList.contains('show')) closeAnime(); } });
 
-    /* 轻量 PJAX 无刷新切页：保持 <audio id="bgMusic"> 持续播放不中断 */
+    /* 轻量 PJAX 无刷新切页：保持 <audio id="bgMusic"> 持续播放 + 丝滑离场/进场/顶部进度条 */
     (function(){
       if(!window.history || !window.history.pushState || !window.DOMParser) return;
       var navigating = false;
+      var bar = document.getElementById('pjaxBar');
+      var barTimer = 0;
+      function barStart(){
+        if(!bar) return;
+        clearTimeout(barTimer);
+        bar.classList.remove('is-done');
+        bar.classList.add('is-active');
+      }
+      function barDone(){
+        if(!bar) return;
+        bar.classList.add('is-done');
+        barTimer = setTimeout(function(){ bar.classList.remove('is-active','is-done'); }, 320);
+      }
+      function staggerReveal(container){
+        if(!container) return;
+        if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var items = Array.prototype.slice.call(container.querySelectorAll('.hero,.sec-hd,.pin-item,.site-stat,.post-card,.article-list-card,.collection-row,.moment,.image-day-row,.album-card,.watching-card,.about-hero,.about-stat')).slice(0, 12);
+        items.forEach(function(el, i){
+          el.classList.remove('stagger-in');
+          el.style.animationDelay = (i * 32) + 'ms';
+          el.classList.add('stagger-in');
+        });
+        setTimeout(function(){
+          items.forEach(function(el){ el.classList.remove('stagger-in'); el.style.removeProperty('animation-delay'); });
+        }, 560 + items.length * 32);
+      }
       function syncActiveNav(pathname){
         var p = String(pathname || '/').replace(/^\/+/, '');
         var active = 'home', kicker = '';
@@ -432,16 +459,23 @@
         navigating = true;
         var main = document.querySelector('main.wrap');
         if(!main){ location.href = url; return; }
-        fetch(url, { credentials: 'same-origin' }).then(function(res){
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        barStart();
+        if(!reduced) main.classList.add('is-leaving');
+        var minLeave = reduced ? Promise.resolve() : new Promise(function(r){ setTimeout(r, 140); });
+        var req = fetch(url, { credentials: 'same-origin' }).then(function(res){
           if(!res.ok) throw new Error('HTTP ' + res.status);
           return res.text();
-        }).then(function(html){
+        });
+        Promise.all([req, minLeave]).then(function(results){
+          var html = results[0];
           var doc = new DOMParser().parseFromString(html, 'text/html');
           var nextMain = doc.querySelector('main.wrap');
           if(!nextMain) throw new Error('no main');
           document.title = doc.title || document.title;
           var oldAnimeModal = document.querySelector('body > #animeModal');
           if(oldAnimeModal) oldAnimeModal.remove();
+          main.classList.remove('is-leaving');
           main.innerHTML = nextMain.innerHTML;
           main.style.animation = 'none';
           void main.offsetWidth;
@@ -450,14 +484,18 @@
           var parsed = new URL(url, location.origin);
           syncActiveNav(parsed.pathname);
           runMainScripts(main);
+          staggerReveal(main);
           if(parsed.hash && parsed.hash.length > 1){
             var target = document.getElementById(decodeURIComponent(parsed.hash.slice(1)));
             if(target) target.scrollIntoView(); else window.scrollTo(0, 0);
           } else {
             window.scrollTo(0, 0);
           }
+          barDone();
           navigating = false;
         }).catch(function(){
+          main.classList.remove('is-leaving');
+          barDone();
           navigating = false;
           location.href = url;
         });
