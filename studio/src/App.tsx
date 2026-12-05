@@ -1,0 +1,132 @@
+import { useState } from "react";
+import { StudioProvider, useStudio } from "./store/useStudioStore";
+import { VaultGate } from "./components/VaultGate";
+import { StagingModal } from "./components/StagingModal";
+import { ConfirmModal } from "./components/ConfirmModal";
+import { OverviewPage } from "./pages/OverviewPage";
+import { PostsPage } from "./pages/PostsPage";
+import { MomentsPage } from "./pages/MomentsPage";
+import { AnimePage } from "./pages/AnimePage";
+import { GalleryPage } from "./pages/GalleryPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import type { TabKey } from "./types/blog";
+
+const NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
+  { key: "overview", label: "总览" },
+  { key: "posts", label: "文章" },
+  { key: "moments", label: "动态" },
+  { key: "anime", label: "番剧" },
+  { key: "gallery", label: "图片" },
+  { key: "settings", label: "配置" },
+];
+
+function StudioShell() {
+  const { vault, booting, syncing, stagedCount, syncFromGitHub, disconnectVault, confirm, toast } = useStudio();
+  const [tab, setTab] = useState<TabKey>("overview");
+  const [stagingOpen, setStagingOpen] = useState(false);
+
+  if (booting) {
+    return (
+      <div className="vault-gate">
+        <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-m)", letterSpacing: "0.14em" }}>
+          LOADING STRAYCAT STUDIO…
+        </div>
+      </div>
+    );
+  }
+
+  if (!vault) {
+    return (
+      <>
+        <VaultGate />
+        <ConfirmModal />
+        {toast && <div className={`toast${toast.isError ? " is-error" : ""}`}>{toast.text}</div>}
+      </>
+    );
+  }
+
+  const handleSync = async () => {
+    if (stagedCount > 0) {
+      const ok = await confirm({
+        title: "同步远端将刷新当前数据",
+        message: `待推送队列中还有 ${stagedCount} 项未推送更改，确认继续从 GitHub 拉取吗？`,
+        confirmText: "继续同步",
+        danger: false,
+      });
+      if (!ok) return;
+    }
+    await syncFromGitHub();
+  };
+
+  const handleDisconnect = async () => {
+    const ok = await confirm({
+      title: "断开连接并清除系统凭证？",
+      message:
+        stagedCount > 0
+          ? `当前还有 ${stagedCount} 项未推送更改将会丢失，并且需要重新输入 GitHub Token。`
+          : "将从 Windows 凭证管理器移除保存的 GitHub Token。",
+      confirmText: "确认断开",
+    });
+    if (ok) await disconnectVault();
+  };
+
+  return (
+    <div className="studio-shell">
+      <header className="topbar">
+        <div className="topbar-left">
+          <button type="button" className="brand-btn" onClick={() => setTab("overview")}>
+            <span>避难所</span>
+            <em>Studio</em>
+          </button>
+          <span className="status-pill">{vault.owner}/{vault.branch}</span>
+        </div>
+
+        <nav className="nav-tabs">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`nav-tab${tab === item.key ? " active" : ""}`}
+              onClick={() => setTab(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="topbar-right">
+          <button type="button" className="btn btn-ghost" disabled={syncing} onClick={handleSync}>
+            {syncing ? "同步中…" : "同步"}
+          </button>
+          <button type="button" className="btn btn-pub" onClick={() => setStagingOpen(true)}>
+            待推送 {stagedCount}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={handleDisconnect}>
+            退出
+          </button>
+        </div>
+      </header>
+
+      <main className="main-content">
+        {tab === "overview" && <OverviewPage onNavigate={setTab} />}
+        {tab === "posts" && <PostsPage />}
+        {tab === "moments" && <MomentsPage />}
+        {tab === "anime" && <AnimePage />}
+        {tab === "gallery" && <GalleryPage />}
+        {tab === "settings" && <SettingsPage />}
+      </main>
+
+      <StagingModal open={stagingOpen} onClose={() => setStagingOpen(false)} />
+      <ConfirmModal />
+      {toast && <div className={`toast${toast.isError ? " is-error" : ""}`}>{toast.text}</div>}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <StudioProvider>
+      <StudioShell />
+    </StudioProvider>
+  );
+}

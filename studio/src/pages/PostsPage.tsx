@@ -1,0 +1,440 @@
+import React, { useEffect, useRef, useState } from "react";
+import { useStudio } from "../store/useStudioStore";
+import { CustomSelect } from "../components/CustomSelect";
+import { htmlToMarkdown, markdownToHtml, serializePostMarkdown } from "../lib/markdown";
+import { compressImageFile, resolveBlogAssetUrl } from "../lib/image";
+import { nowDateTimeStr } from "../lib/time";
+import type { CollectionItem, PostItem } from "../types/blog";
+
+export function PostsPage() {
+  const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
+  const [search, setSearch] = useState("");
+  const [collFilter, setCollFilter] = useState("all");
+  const [selectedFile, setSelectedFile] = useState<string>("");
+  const [sourceMode, setSourceMode] = useState(false);
+  const [showCollsModal, setShowCollsModal] = useState(false);
+  const [draftColls, setDraftColls] = useState<CollectionItem[]>([]);
+
+  // Active editor fields
+  const [title, setTitle] = useState("");
+  const [desc, setDesc] = useState("");
+  const [category, setCategory] = useState("");
+  const [date, setDate] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [markdown, setMarkdown] = useState("");
+  const wysiwygRef = useRef<HTMLDivElement>(null);
+
+  const filteredPosts = blog.posts.filter((p) => {
+    const okColl = collFilter === "all" || (p.categories || "") === collFilter;
+    const q = search.trim().toLowerCase();
+    const okQ = !q || p.title.toLowerCase().includes(q) || p.file.toLowerCase().includes(q);
+    return okColl && okQ;
+  });
+
+  const activePost = blog.posts.find((p) => p.file === selectedFile) || filteredPosts[0] || null;
+
+  const resolveUrl = (u: string) => resolveBlogAssetUrl(u, staged, vault);
+
+  useEffect(() => {
+    if (!activePost) return;
+    if (selectedFile !== activePost.file) setSelectedFile(activePost.file);
+    setTitle(activePost.title || "");
+    setDesc(activePost.description || "");
+    setCategory(activePost.categories || "");
+    setDate(activePost.date || nowDateTimeStr());
+    setFileName(activePost.file || "");
+    setMarkdown(activePost.content || "");
+    if (wysiwygRef.current && !sourceMode) {
+      wysiwygRef.current.innerHTML = markdownToHtml(activePost.content || "", resolveUrl);
+    }
+  }, [activePost?.file]);
+
+  const toggleSourceMode = () => {
+    if (!sourceMode && wysiwygRef.current) {
+      const md = htmlToMarkdown(wysiwygRef.current);
+      setMarkdown(md);
+      setSourceMode(true);
+    } else {
+      setSourceMode(false);
+      setTimeout(() => {
+        if (wysiwygRef.current) {
+          wysiwygRef.current.innerHTML = markdownToHtml(markdown, resolveUrl);
+        }
+      }, 0);
+    }
+  };
+
+  const handleCreatePost = () => {
+    const ts = nowDateTimeStr();
+    const fname = `new-post-${Date.now().toString(36)}.md`;
+    const item: PostItem = {
+      file: fname,
+      title: "未命名文章",
+      date: ts,
+      description: "",
+      categories: "",
+      content: "",
+    };
+    setBlog((prev) => ({ ...prev, posts: [item, ...prev.posts] }));
+    setSelectedFile(fname);
+    setTitle(item.title);
+    setDesc("");
+    setCategory("");
+    setDate(ts);
+    setFileName(fname);
+    setMarkdown("");
+    if (wysiwygRef.current && !sourceMode) {
+      wysiwygRef.current.innerHTML = "<p><br></p>";
+    }
+  };
+
+  const handleSavePost = () => {
+    if (!activePost) return;
+    const finalMd = !sourceMode && wysiwygRef.current ? htmlToMarkdown(wysiwygRef.current) : markdown;
+    const cleanFile = (fileName.trim() || activePost.file).endsWith(".md")
+      ? fileName.trim() || activePost.file
+      : `${fileName.trim()}.md`;
+    const updated: PostItem = {
+      ...activePost,
+      file: cleanFile,
+      title: title.trim() || "未命名文章",
+      description: desc.trim(),
+      categories: category,
+      date: date.trim() || nowDateTimeStr(),
+      updated: nowDateTimeStr(),
+      edits: (activePost.edits || 0) + 1,
+      content: finalMd,
+    };
+
+    if (cleanFile !== activePost.file) {
+      stageFile(`source/_posts/${activePost.file}`, null, `重命名移除旧文件 ${activePost.file}`);
+    }
+    setBlog((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) => (p.file === activePost.file ? updated : p)),
+    }));
+    setSelectedFile(cleanFile);
+    setMarkdown(finalMd);
+    stageFile(`source/_posts/${cleanFile}`, serializePostMarkdown(updated), `保存文章《${updated.title}》`);
+    showToast(`《${updated.title}》已加入待推送队列`);
+  };
+
+  const handleDeletePost = async () => {
+    if (!activePost) return;
+    const ok = await confirm({
+      title: `删除文章《${activePost.title}》？`,
+      message: `文件 ${activePost.file} 将被标记删除，推送到 GitHub 后永久移除。`,
+      confirmText: "确认删除",
+    });
+    if (!ok) return;
+    setBlog((prev) => ({ ...prev, posts: prev.posts.filter((p) => p.file !== activePost.file) }));
+    stageFile(`source/_posts/${activePost.file}`, null, `删除文章《${activePost.title}》`);
+    setSelectedFile("");
+    showToast(`已将删除《${activePost.title}》加入待推送队列`);
+  };
+
+  const handlePasteImage = async (e: React.ClipboardEvent) => {
+    const items = Array.from(e.clipboardData.items || []);
+    const imgFile = items.find((it) => it.type.startsWith("image/"))?.getAsFile();
+    if (!imgFile) return;
+    e.preventDefault();
+    const safeName = `post_${Date.now()}.jpg`;
+    const dataUrl = await compressImageFile(imgFile, 1400);
+    const pubPath = `/images/posts/${safeName}`;
+    stageFile(`source${pubPath}`, dataUrl, `文章贴图 ${safeName}`, "binary");
+    if (sourceMode) {
+      setMarkdown((prev) => `${prev}\n\n![](${pubPath})\n`);
+    } else if (wysiwygRef.current) {
+      document.execCommand(
+        "insertHTML",
+        false,
+        `<img src="${dataUrl}" data-raw-src="${pubPath}" alt="" />`
+      );
+    }
+    showToast("截图已压缩并插入正文");
+  };
+
+  const handleWysiwygKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "/") {
+      e.preventDefault();
+      toggleSourceMode();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      handleSavePost();
+      return;
+    }
+    if (e.key === " ") {
+      const sel = window.getSelection();
+      if (!sel || !sel.anchorNode) return;
+      const text = sel.anchorNode.textContent || "";
+      const map: Record<string, string> = { "#": "H1", "##": "H2", "###": "H3", ">": "BLOCKQUOTE" };
+      if (map[text]) {
+        e.preventDefault();
+        sel.anchorNode.textContent = "";
+        document.execCommand("formatBlock", false, map[text]);
+      } else if (text === "-" || text === "*") {
+        e.preventDefault();
+        sel.anchorNode.textContent = "";
+        document.execCommand("insertUnorderedList");
+      }
+    }
+  };
+
+  const openCollections = () => {
+    setDraftColls(blog.collections.map((c) => ({ ...c })));
+    setShowCollsModal(true);
+  };
+
+  const saveCollections = () => {
+    setBlog((prev) => ({ ...prev, collections: draftColls }));
+    stageFile("source/_data/collections.json", JSON.stringify(draftColls, null, 2), "更新文章合集配置");
+    setShowCollsModal(false);
+    showToast("合集配置已加入待推送队列");
+  };
+
+  const collOptions = [
+    { value: "all", label: "全部合集" },
+    ...blog.collections.map((c) => ({ value: c.name, label: c.name })),
+  ];
+  const postCollOptions = [
+    { value: "", label: "未分类" },
+    ...blog.collections.map((c) => ({ value: c.name, label: c.name })),
+  ];
+
+  return (
+    <div>
+      <div className="page-hd">
+        <div>
+          <h1>
+            文章与合集 <em>Notes &amp; Collections</em>
+          </h1>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" className="btn btn-ghost" onClick={openCollections}>
+            管理合集 ({blog.collections.length})
+          </button>
+          <button type="button" className="btn btn-pub" onClick={handleCreatePost}>
+            + 新建文章
+          </button>
+        </div>
+      </div>
+
+      <div className="posts-grid">
+        <aside className="posts-sidebar">
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
+            <input
+              type="text"
+              placeholder="搜索文章…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <CustomSelect value={collFilter} options={collOptions} onChange={setCollFilter} />
+          </div>
+          <div style={{ maxHeight: "calc(100vh - 280px)", overflowY: "auto" }}>
+            {filteredPosts.map((p) => (
+              <button
+                key={p.file}
+                type="button"
+                className={`post-list-item${activePost?.file === p.file ? " active" : ""}`}
+                onClick={() => setSelectedFile(p.file)}
+              >
+                <div style={{ fontFamily: "var(--font-serif)", fontSize: 16, color: "var(--text-p)", marginBottom: 3 }}>
+                  {p.title}
+                </div>
+                <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)" }}>
+                  {(p.date || "").slice(0, 10)} {p.categories ? `· ${p.categories}` : ""}
+                </div>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        <div>
+          {!activePost ? (
+            <div style={{ color: "var(--text-m)", padding: "40px 0" }}>暂无文章，点击右上角「新建文章」开始写作。</div>
+          ) : (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)" }}>
+                  {sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · {fileName}
+                </span>
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <button type="button" className="btn-text" onClick={toggleSourceMode}>
+                    {sourceMode ? "切回所见即所得" : "源码模式 (Ctrl+/)"}
+                  </button>
+                  <button type="button" className="btn-text danger" onClick={handleDeletePost}>
+                    删除
+                  </button>
+                  <button type="button" className="btn btn-pub" onClick={handleSavePost}>
+                    保存文章
+                  </button>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                className="post-desk-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="无标题文章…"
+              />
+              <input
+                type="text"
+                className="post-desk-sub"
+                value={desc}
+                onChange={(e) => setDesc(e.target.value)}
+                placeholder="添加一句话简介（可选）…"
+              />
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "180px 175px 1fr",
+                  gap: 14,
+                  alignItems: "center",
+                  padding: "14px 0",
+                  margin: "12px 0 8px",
+                  borderTop: "1px solid var(--border)",
+                  borderBottom: "1px solid var(--border)",
+                }}
+              >
+                <CustomSelect value={category} options={postCollOptions} onChange={setCategory} />
+                <input
+                  type="text"
+                  className="hairline-input"
+                  style={{ fontFamily: "var(--font-mono)" }}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  placeholder="YYYY-MM-DD HH:mm:ss"
+                />
+                <input
+                  type="text"
+                  className="hairline-input"
+                  style={{ fontFamily: "var(--font-mono)", color: "var(--text-m)" }}
+                  value={fileName}
+                  onChange={(e) => setFileName(e.target.value)}
+                  placeholder="filename.md"
+                />
+              </div>
+
+              {sourceMode ? (
+                <textarea
+                  value={markdown}
+                  onChange={(e) => setMarkdown(e.target.value)}
+                  onPaste={handlePasteImage}
+                  style={{
+                    minHeight: 460,
+                    background: "transparent",
+                    border: 0,
+                    padding: "14px 0",
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 13.5,
+                    lineHeight: 1.85,
+                  }}
+                />
+              ) : (
+                <div
+                  ref={wysiwygRef}
+                  className="wysiwyg-surface"
+                  contentEditable
+                  suppressContentEditableWarning
+                  onKeyDown={handleWysiwygKeyDown}
+                  onPaste={handlePasteImage}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {showCollsModal && (
+        <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && setShowCollsModal(false)}>
+          <div className="modal-panel" style={{ maxWidth: 620 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <div>
+                <div style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, letterSpacing: "0.14em", color: "var(--accent)" }}>
+                  ARTICLE COLLECTIONS
+                </div>
+                <h2 style={{ fontFamily: "var(--font-serif)", fontSize: 22, fontWeight: 400 }}>管理文章合集</h2>
+              </div>
+              <button type="button" className="btn-text" onClick={() => setShowCollsModal(false)}>
+                关闭 ×
+              </button>
+            </div>
+
+            {draftColls.map((c, idx) => (
+              <div key={idx} style={{ padding: "16px 0", borderBottom: "1px solid var(--border)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--accent)" }}>
+                    COLLECTION 0{idx + 1}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-text danger"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `删除合集「${c.name || "未命名"}」？`,
+                        message: "删除合集不会删除文章本身。",
+                        confirmText: "确认删除",
+                      });
+                      if (ok) setDraftColls((prev) => prev.filter((_, i) => i !== idx));
+                    }}
+                  >
+                    删除
+                  </button>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 8 }}>
+                  <input
+                    type="text"
+                    value={c.name}
+                    placeholder="合集名称"
+                    onChange={(e) =>
+                      setDraftColls((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))
+                    }
+                  />
+                  <input
+                    type="text"
+                    value={c.slug}
+                    placeholder="Slug"
+                    style={{ fontFamily: "var(--font-mono)" }}
+                    onChange={(e) =>
+                      setDraftColls((prev) => prev.map((x, i) => (i === idx ? { ...x, slug: e.target.value } : x)))
+                    }
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={c.desc || ""}
+                  placeholder="一句话简介"
+                  onChange={(e) =>
+                    setDraftColls((prev) => prev.map((x, i) => (i === idx ? { ...x, desc: e.target.value } : x)))
+                  }
+                />
+              </div>
+            ))}
+
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 18 }}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() =>
+                  setDraftColls((prev) => [
+                    ...prev,
+                    { name: "新合集", slug: `collection-${Date.now().toString(36)}`, desc: "" },
+                  ])
+                }
+              >
+                + 新增合集
+              </button>
+              <button type="button" className="btn btn-pub" onClick={saveCollections}>
+                保存合集配置
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

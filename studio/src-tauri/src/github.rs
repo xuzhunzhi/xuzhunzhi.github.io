@@ -1,0 +1,355 @@
+use crate::vault::VaultConfig;
+use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, USER_AGENT};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+fn build_client(token: &str) -> Result<reqwest::Client, String> {
+    let mut headers = HeaderMap::new();
+    headers.insert(USER_AGENT, HeaderValue::from_static("StraycatStudio/1.0"));
+    headers.insert(
+        ACCEPT,
+        HeaderValue::from_static("application/vnd.github+json"),
+    );
+    let auth_val = HeaderValue::from_str(&format!("Bearer {}", token.trim()))
+        .map_err(|e| format!("无效 Token 格式: {e}"))?;
+    headers.insert(AUTHORIZATION, auth_val);
+
+    reqwest::Client::builder()
+        .default_headers(headers)
+        .timeout(std::time::Duration::from_secs(25))
+        .build()
+        .map_err(|e| format!("初始化 HTTP 客户端失败: {e}"))
+}
+
+#[derive(Debug, Serialize)]
+pub struct RepoInfo {
+    pub full_name: String,
+    pub default_branch: String,
+    pub private: bool,
+}
+
+#[tauri::command]
+pub async fn github_verify_repo(config: VaultConfig) -> Result<RepoInfo, String> {
+    let client = build_client(&config.token)?;
+    let url = format!("https://api.github.com/repos/{}/{}", config.owner, config.repo);
+    let res = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("网络请求失败: {e}"))?;
+
+    if !res.status().is_success() {
+        let code = res.status();
+        let body = res.text().await.unwrap_or_default();
+        return Err(format!("GitHub 校验失败 ({code}): {body}"));
+    }
+
+    let val: Value = res.json().await.map_err(|e| e.to_string())?;
+    Ok(RepoInfo {
+        full_name: val["full_name"].as_str().unwrap_or_default().to_string(),
+        default_branch: val["default_branch"]
+            .as_str()
+            .unwrap_or("main")
+            .to_string(),
+        private: val["private"].as_bool().unwrap_or(false),
+    })
+}
+
+async fn fetch_text_file(
+    client: &reqwest::Client,
+    config: &VaultConfig,
+    repo_path: &str,
+) -> Result<Option<String>, String> {
+    let encoded_path = repo_path
+        .split('/')
+        .map(|seg| urlencoding::encode(seg).into_owned())
+        .collect::<Vec<_>>()
+        .join("/");
+    let url = format!(
+        "https://api.github.com/repos/{}/{}/contents/{}?ref={}",
+        config.owner,
+        config.repo,
+        encoded_path,
+        urlencoding::encode(&config.branch)
+    );
+    let mut last_err = String::new();
+    let mut res_opt = None;
+    for _ in 0..2 {
+        match client.get(&url).send().await {
+            Ok(r) => {
+                res_opt = Some(r);
+                break;
+            }
+            Err(e) => {
+                last_err = e.to_string();
+            }
+        }
+    }
+    let res = res_opt.ok_or_else(|| format!("读取 {repo_path} 失败: {last_err}"))?;
+
+    if res.status().as_u16() == 404 {
+        return Ok(None);
+    }
+    if !res.status().is_success() {
+        let code = res.status();
+        return Err(format!("读取 {repo_path} 返回 {code}"));
+    }
+    let val: Value = res.json().await.map_err(|e| e.to_string())?;
+    let b64 = val["content"].as_str().unwrap_or("").replace('\n', "");
+    let bytes = B64
+        .decode(b64)
+        .map_err(|e| format!("解码 {repo_path} 失败: {e}"))?;
+    let text = String::from_utf8(bytes).map_err(|e| format!("UTF-8 解码 {repo_path} 失败: {e}"))?;
+    Ok(Some(text))
+}
+
+#[derive(Debug, Serialize)]
+pub struct RawPostFile {
+    pub name: String,
+    pub content: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PulledBlogData {
+    pub site: Value,
+    pub dynamics: Value,
+    pub watching: Value,
+    pub watching_drafts: Value,
+    pub gallery: Value,
+    pub collections: Value,
+    pub pinned: Value,
+    pub friends: Value,
+    pub music: Value,
+    pub posts: Vec<RawPostFile>,
+}
+
+fn parse_json_or(opt: Option<String>, fallback: Value) -> Value {
+    match opt {
+        Some(s) => serde_json::from_str(&s).unwrap_or(fallback),
+        None => fallback,
+    }
+}
+
+#[tauri::command]
+pub async fn github_pull_blog(config: VaultConfig) -> Result<PulledBlogData, String> {
+    let client = build_client(&config.token)?;
+
+    let site_raw = fetch_text_file(&client, &config, "source/_data/site.json").await?;
+    let dynamics_raw = fetch_text_file(&client, &config, "source/_data/dynamics.json").await?;
+    let watching_raw = fetch_text_file(&client, &config, "source/_data/watching.json").await?;
+    let drafts_raw = fetch_text_file(&client, &config, "source/_data/watching-drafts.json").await?;
+    let gallery_raw = fetch_text_file(&client, &config, "source/_data/gallery.json").await?;
+    let collections_raw = fetch_text_file(&client, &config, "source/_data/collections.json").await?;
+    let pinned_raw = fetch_text_file(&client, &config, "source/_data/pinned.json").await?;
+    let friends_raw = fetch_text_file(&client, &config, "source/_data/friends.json").await?;
+    let music_raw = fetch_text_file(&client, &config, "source/_data/music.json").await?;
+
+    // List source/_posts
+    let posts_url = format!(
+        "https://api.github.com/repos/{}/{}/contents/source/_posts?ref={}",
+        config.owner,
+        config.repo,
+        urlencoding::encode(&config.branch)
+    );
+    let mut posts = Vec::new();
+    let list_res = client
+        .get(&posts_url)
+        .send()
+        .await
+        .map_err(|e| format!("读取文章目录失败: {e}"))?;
+    if list_res.status().is_success() {
+        let arr: Vec<Value> = list_res.json().await.unwrap_or_default();
+        for item in arr {
+            let name = item["name"].as_str().unwrap_or("");
+            if !name.ends_with(".md") {
+                continue;
+            }
+            let path = format!("source/_posts/{name}");
+            if let Ok(Some(content)) = fetch_text_file(&client, &config, &path).await {
+                posts.push(RawPostFile {
+                    name: name.to_string(),
+                    content,
+                });
+            }
+        }
+    }
+
+    Ok(PulledBlogData {
+        site: parse_json_or(site_raw, json!({})),
+        dynamics: parse_json_or(dynamics_raw, json!([])),
+        watching: parse_json_or(watching_raw, json!([])),
+        watching_drafts: parse_json_or(drafts_raw, json!([])),
+        gallery: parse_json_or(gallery_raw, json!({ "albums": [] })),
+        collections: parse_json_or(collections_raw, json!([])),
+        pinned: parse_json_or(pinned_raw, json!([])),
+        friends: parse_json_or(friends_raw, json!([])),
+        music: parse_json_or(music_raw, json!([])),
+        posts,
+    })
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StagedChangePayload {
+    pub path: String,
+    pub kind: String, // "text" | "binary" | "delete"
+    pub content: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PushResult {
+    pub commit_sha: String,
+    pub files_count: usize,
+}
+
+#[tauri::command]
+pub async fn github_push_atomic(
+    config: VaultConfig,
+    message: String,
+    changes: Vec<StagedChangePayload>,
+) -> Result<PushResult, String> {
+    if changes.is_empty() {
+        return Err("待推送队列为空".to_string());
+    }
+    let client = build_client(&config.token)?;
+    let base = format!("https://api.github.com/repos/{}/{}", config.owner, config.repo);
+
+    // 1. Get branch HEAD commit SHA
+    let ref_url = format!("{base}/git/ref/heads/{}", urlencoding::encode(&config.branch));
+    let ref_res = client
+        .get(&ref_url)
+        .send()
+        .await
+        .map_err(|e| format!("获取分支 HEAD 失败: {e}"))?;
+    if !ref_res.status().is_success() {
+        return Err(format!("获取分支 HEAD 返回 {}", ref_res.status()));
+    }
+    let ref_json: Value = ref_res.json().await.map_err(|e| e.to_string())?;
+    let head_sha = ref_json["object"]["sha"]
+        .as_str()
+        .ok_or("无法解析 HEAD SHA")?
+        .to_string();
+
+    // 2. Get base tree SHA
+    let commit_url = format!("{base}/git/commits/{head_sha}");
+    let commit_json: Value = client
+        .get(&commit_url)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    let base_tree_sha = commit_json["tree"]["sha"]
+        .as_str()
+        .ok_or("无法解析 base tree SHA")?
+        .to_string();
+
+    // 3. Create blobs & build tree entries
+    let mut tree_entries = Vec::new();
+    for ch in &changes {
+        if ch.kind == "delete" || ch.content.is_none() {
+            tree_entries.push(json!({
+                "path": ch.path,
+                "mode": "100644",
+                "type": "blob",
+                "sha": Value::Null
+            }));
+            continue;
+        }
+        let raw_content = ch.content.as_deref().unwrap_or("");
+        let (blob_content, encoding) = if ch.kind == "binary" {
+            let stripped = raw_content
+                .split_once(',')
+                .map(|(_, b)| b)
+                .unwrap_or(raw_content);
+            (stripped.to_string(), "base64")
+        } else {
+            (raw_content.to_string(), "utf-8")
+        };
+
+        let blob_res = client
+            .post(format!("{base}/git/blobs"))
+            .json(&json!({
+                "content": blob_content,
+                "encoding": encoding
+            }))
+            .send()
+            .await
+            .map_err(|e| format!("上传 blob {} 失败: {e}", ch.path))?;
+        if !blob_res.status().is_success() {
+            let code = blob_res.status();
+            let err_txt = blob_res.text().await.unwrap_or_default();
+            return Err(format!("上传 {} 失败 ({code}): {err_txt}", ch.path));
+        }
+        let blob_json: Value = blob_res.json().await.map_err(|e| e.to_string())?;
+        let blob_sha = blob_json["sha"].as_str().ok_or("无法解析 blob SHA")?;
+        tree_entries.push(json!({
+            "path": ch.path,
+            "mode": "100644",
+            "type": "blob",
+            "sha": blob_sha
+        }));
+    }
+
+    // 4. Create new tree
+    let tree_res = client
+        .post(format!("{base}/git/trees"))
+        .json(&json!({
+            "base_tree": base_tree_sha,
+            "tree": tree_entries
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("创建 Git Tree 失败: {e}"))?;
+    if !tree_res.status().is_success() {
+        let code = tree_res.status();
+        let err_txt = tree_res.text().await.unwrap_or_default();
+        return Err(format!("创建 Git Tree 失败 ({code}): {err_txt}"));
+    }
+    let tree_json: Value = tree_res.json().await.map_err(|e| e.to_string())?;
+    let new_tree_sha = tree_json["sha"].as_str().ok_or("无法解析新 Tree SHA")?;
+
+    // 5. Create commit
+    let new_commit_res = client
+        .post(format!("{base}/git/commits"))
+        .json(&json!({
+            "message": message,
+            "tree": new_tree_sha,
+            "parents": [head_sha]
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("创建 Commit 失败: {e}"))?;
+    if !new_commit_res.status().is_success() {
+        let code = new_commit_res.status();
+        let err_txt = new_commit_res.text().await.unwrap_or_default();
+        return Err(format!("创建 Commit 失败 ({code}): {err_txt}"));
+    }
+    let new_commit_json: Value = new_commit_res.json().await.map_err(|e| e.to_string())?;
+    let new_commit_sha = new_commit_json["sha"]
+        .as_str()
+        .ok_or("无法解析新 Commit SHA")?
+        .to_string();
+
+    // 6. Fast-forward branch ref
+    let patch_res = client
+        .patch(&ref_url)
+        .json(&json!({
+            "sha": new_commit_sha,
+            "force": false
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("更新分支引用失败: {e}"))?;
+    if !patch_res.status().is_success() {
+        let code = patch_res.status();
+        let err_txt = patch_res.text().await.unwrap_or_default();
+        return Err(format!("更新分支失败 ({code}): {err_txt}"));
+    }
+
+    Ok(PushResult {
+        commit_sha: new_commit_sha,
+        files_count: changes.len(),
+    })
+}
