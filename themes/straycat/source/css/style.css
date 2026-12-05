@@ -186,19 +186,22 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   line-height:1.1;
   letter-spacing:.02em;
   margin-bottom:14px;
-  transition:color .3s ease,text-shadow .3s ease;
+  width:fit-content;
+  max-width:100%;
+  transition:color .28s ease,text-shadow .28s ease;
 }
-.hero-title em{font-style:italic;color:var(--accent);transition:color .3s ease,text-shadow .3s ease}
-.hero:hover .hero-title{color:#fff;text-shadow:0 0 24px rgba(242,238,230,.12)}
-.hero:hover .hero-title em{color:var(--accent-bright);text-shadow:0 0 28px rgba(212,162,78,.36)}
+.hero-title em{font-style:italic;color:var(--accent);transition:color .28s ease,text-shadow .28s ease}
+.hero-title:hover{color:#fff;text-shadow:0 0 18px rgba(212,162,78,.3),0 1px 0 rgba(212,162,78,.25)}
+.hero-title:hover em{color:var(--accent-bright);text-shadow:0 0 24px rgba(212,162,78,.45)}
 .hero-sub{
   color:var(--text-m);
   font-size:14px;
   line-height:1.85;
+  width:fit-content;
   max-width:540px;
-  transition:color .28s ease;
+  transition:color .25s ease;
 }
-.hero:hover .hero-sub{color:var(--text-b)}
+.hero-sub:hover{color:var(--text-p)}
 
 .sec-hd,.site-stats-head{
   display:flex;
@@ -1587,22 +1590,26 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   font-size:clamp(46px,7vw,92px);
   color:var(--text-p);
   line-height:1.02;
-  margin-bottom:14px;
-  transition:color .3s ease,text-shadow .3s ease;
+  margin:0 auto 14px;
+  width:fit-content;
+  max-width:100%;
+  transition:color .28s ease,text-shadow .28s ease;
 }
-.about-name em{font-style:italic;color:var(--accent);transition:color .3s ease,text-shadow .3s ease}
-.about-hero:hover .about-name{color:#fff;text-shadow:0 0 26px rgba(242,238,230,.12)}
-.about-hero:hover .about-name em{color:var(--accent-bright);text-shadow:0 0 30px rgba(212,162,78,.38)}
+.about-name em{font-style:italic;color:var(--accent);transition:color .28s ease,text-shadow .28s ease}
+.about-name:hover{color:#fff;text-shadow:0 0 20px rgba(212,162,78,.3),0 1px 0 rgba(212,162,78,.25)}
+.about-name:hover em{color:var(--accent-bright);text-shadow:0 0 26px rgba(212,162,78,.45)}
 .about-aka{
   font-family:var(--font-mono);
   font-size:12px;
   letter-spacing:.16em;
   color:var(--text-m);
-  margin-bottom:36px;
+  margin:0 auto 36px;
+  width:fit-content;
+  max-width:100%;
   word-break:keep-all;
-  transition:color .26s ease;
+  transition:color .24s ease;
 }
-.about-hero:hover .about-aka{color:var(--text-b)}
+.about-aka:hover{color:var(--text-p)}
 .about-poem{
   max-width:500px;
   margin:0 auto;
