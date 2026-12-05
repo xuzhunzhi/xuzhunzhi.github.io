@@ -107,12 +107,11 @@ export function GalleryPage() {
             borderBottom: "1px solid var(--border)",
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, marginBottom: 10 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 16, flex: 1 }}>
+          <div className="album-hd">
+            <div className="album-hd-inputs">
               <input
                 type="text"
-                className="hairline-input"
-                style={{ fontFamily: "var(--font-serif)", fontSize: 22, width: 220 }}
+                className="hairline-input album-name-inp"
                 value={album.name}
                 onChange={(e) => {
                   const val = e.target.value;

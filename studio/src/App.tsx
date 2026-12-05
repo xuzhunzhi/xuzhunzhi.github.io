@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StudioProvider, useStudio } from "./store/useStudioStore";
 import { VaultGate } from "./components/VaultGate";
 import { StagingModal } from "./components/StagingModal";
@@ -24,6 +24,16 @@ function StudioShell() {
   const { vault, booting, syncing, stagedCount, syncFromGitHub, disconnectVault, confirm, toast } = useStudio();
   const [tab, setTab] = useState<TabKey>("overview");
   const [stagingOpen, setStagingOpen] = useState(false);
+
+  useEffect(() => {
+    if (stagedCount === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [stagedCount]);
 
   if (booting) {
     return (
@@ -60,11 +70,11 @@ function StudioShell() {
 
   const handleDisconnect = async () => {
     const ok = await confirm({
-      title: "断开连接并清除系统凭证？",
+      title: "断开连接并清除本地凭证？",
       message:
         stagedCount > 0
           ? `当前还有 ${stagedCount} 项未推送更改将会丢失，并且需要重新输入 GitHub Token。`
-          : "将从 Windows 凭证管理器移除保存的 GitHub Token。",
+          : "将移除本机保存的 GitHub Token，下次打开需重新连接。",
       confirmText: "确认断开",
     });
     if (ok) await disconnectVault();
@@ -98,7 +108,11 @@ function StudioShell() {
           <button type="button" className="btn btn-ghost" style={{ minWidth: 74 }} disabled={syncing} onClick={handleSync}>
             {syncing ? "同步中…" : "同步"}
           </button>
-          <button type="button" className="btn btn-pub" onClick={() => setStagingOpen(true)}>
+          <button
+            type="button"
+            className={stagedCount > 0 ? "btn btn-pub" : "btn btn-ghost"}
+            onClick={() => setStagingOpen(true)}
+          >
             待推送 {stagedCount}
           </button>
           <button type="button" className="btn btn-ghost" onClick={handleDisconnect}>

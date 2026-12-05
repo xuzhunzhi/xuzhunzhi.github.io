@@ -1,13 +1,41 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
+import type { StagedChange } from "../types/blog";
+
+function buildAutoCommitMessage(items: StagedChange[]): string {
+  if (!items.length) return "chore: update content via Straycat Studio";
+  const summaries = Array.from(new Set(items.map((i) => i.summary.trim()).filter(Boolean)));
+  if (summaries.length === 1) return `content: ${summaries[0]}`;
+  if (summaries.length === 2) return `content: ${summaries[0]}；${summaries[1]}`;
+  return `content: ${summaries.slice(0, 2).join("；")} 等 ${items.length} 项更新`;
+}
 
 export function StagingModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { staged, unstageFile, clearStaging, pushToGitHub, confirm, showToast } = useStudio();
   const [commitMsg, setCommitMsg] = useState("chore: update content via Straycat Studio");
   const [pushing, setPushing] = useState(false);
 
-  if (!open) return null;
   const items = Object.values(staged);
+
+  useEffect(() => {
+    if (open) {
+      setCommitMsg(buildAutoCommitMessage(Object.values(staged)));
+    }
+  }, [open, staged]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !pushing) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, pushing, onClose]);
+
+  if (!open) return null;
 
   const handlePush = async () => {
     setPushing(true);
@@ -88,7 +116,13 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
                           : undefined
                       }
                     >
-                      {item.kind === "delete" ? "DEL" : item.kind === "binary" ? "IMG" : "MOD"}
+                      {item.kind === "delete"
+                        ? "DEL"
+                        : item.kind === "binary"
+                          ? item.path.startsWith("source/audio/")
+                            ? "AUD"
+                            : "IMG"
+                          : "MOD"}
                     </span>
                     <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-p)" }}>
                       {item.path}
@@ -107,8 +141,18 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
         </div>
 
         <div style={{ marginBottom: 18 }}>
-          <label className="field-label">Commit Message</label>
-          <input type="text" value={commitMsg} onChange={(e) => setCommitMsg(e.target.value)} />
+          <label className="field-label">Commit Message（Ctrl+Enter 推送）</label>
+          <input
+            type="text"
+            value={commitMsg}
+            onChange={(e) => setCommitMsg(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && items.length && !pushing) {
+                e.preventDefault();
+                handlePush();
+              }
+            }}
+          />
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

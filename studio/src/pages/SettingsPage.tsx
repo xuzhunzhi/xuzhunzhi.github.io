@@ -1,6 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
 import type { FriendItem, MusicTrack, SiteMeta } from "../types/blog";
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("读取音频文件失败"));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+}
 
 export function SettingsPage() {
   const { blog, setBlog, stageFile, confirm, showToast } = useStudio();
@@ -14,26 +23,71 @@ export function SettingsPage() {
     setMusic(blog.music);
   }, [blog.site, blog.friends, blog.music]);
 
-  const handleSaveAll = () => {
+  const isDirty = useMemo(() => {
+    return (
+      JSON.stringify(site) !== JSON.stringify(blog.site) ||
+      JSON.stringify(friends) !== JSON.stringify(blog.friends) ||
+      JSON.stringify(music) !== JSON.stringify(blog.music)
+    );
+  }, [site, friends, music, blog.site, blog.friends, blog.music]);
+
+  const handleSaveAll = useCallback(() => {
     const cleanMusic = music.filter((m) => m.title.trim() || m.url.trim());
     setBlog((prev) => ({ ...prev, site, friends, music: cleanMusic }));
     stageFile("source/_data/site.json", JSON.stringify(site, null, 2), "更新站点与关于页设置");
     stageFile("source/_data/friends.json", JSON.stringify(friends, null, 2), "更新友链列表");
     stageFile("source/_data/music.json", JSON.stringify(cleanMusic, null, 2), "更新背景音乐歌单");
     showToast("站点配置、友链与歌单已加入待推送队列");
+  }, [music, site, friends, setBlog, stageFile, showToast]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        handleSaveAll();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleSaveAll]);
+
+  const handleUploadAudio = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      showToast("音频超过 25MB，建议压缩为 mp3/ogg 后再上传", true);
+      return;
+    }
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const safeName = file.name.replace(/[^\w.\-\u4e00-\u9fa5]/g, "-").replace(/-+/g, "-");
+      const repoPath = `source/audio/${safeName}`;
+      const title = file.name.replace(/\.[^.]+$/, "");
+      stageFile(repoPath, dataUrl, `上传背景音乐 ${safeName}`, "binary");
+      setMusic((prev) => [...prev, { title, url: `/audio/${safeName}` }]);
+      showToast(`已暂存音频 ${safeName}，记得点击「保存全部配置」`);
+    } catch (err) {
+      showToast(String(err), true);
+    }
   };
 
   return (
-    <div style={{ maxWidth: 820, margin: "0 auto" }}>
+    <div>
       <div className="page-hd">
         <div>
           <h1>
             配置 <em>Settings</em>
           </h1>
         </div>
-        <button type="button" className="btn btn-pub" onClick={handleSaveAll}>
-          保存全部配置
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {isDirty && (
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, color: "var(--accent)" }}>
+              ● 有未保存修改
+            </span>
+          )}
+          <button type="button" className="btn btn-pub" onClick={handleSaveAll}>
+            保存全部配置
+          </button>
+        </div>
       </div>
 
       {/* 01 · 站点刊头 */}
@@ -147,13 +201,27 @@ export function SettingsPage() {
             <span className="settings-sec-eyebrow">03 · BACKGROUND MUSIC</span>
             <span className="settings-sec-title">背景音乐 ({music.length})</span>
           </div>
-          <button
-            type="button"
-            className="btn-text"
-            onClick={() => setMusic((prev) => [...prev, { title: "", url: "" }])}
-          >
-            + 添加曲目
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <label className="btn-text" style={{ cursor: "pointer" }}>
+              + 上传音频
+              <input
+                type="file"
+                accept="audio/*"
+                style={{ display: "none" }}
+                onChange={async (e) => {
+                  await handleUploadAudio(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn-text"
+              onClick={() => setMusic((prev) => [...prev, { title: "", url: "" }])}
+            >
+              + 添加链接
+            </button>
+          </div>
         </div>
 
         <div className="settings-sheet">

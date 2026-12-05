@@ -288,18 +288,7 @@ export function PostsPage() {
                 placeholder="添加一句话简介（可选）…"
               />
 
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "180px 175px 1fr",
-                  gap: 14,
-                  alignItems: "center",
-                  padding: "14px 0",
-                  margin: "12px 0 8px",
-                  borderTop: "1px solid var(--border)",
-                  borderBottom: "1px solid var(--border)",
-                }}
-              >
+              <div className="post-meta-bar">
                 <CustomSelect value={category} options={postCollOptions} onChange={setCategory} />
                 <input
                   type="text"

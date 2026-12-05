@@ -29,25 +29,25 @@ export function OverviewPage({ onNavigate }: { onNavigate: (tab: TabKey) => void
       </div>
 
       <div className="stats-strip">
-        <div className="stat-cell">
+        <button type="button" className="stat-cell" onClick={() => onNavigate("posts")}>
           <div className="stat-k">Articles</div>
           <div className="stat-v">{blog.posts.length}</div>
-        </div>
-        <div className="stat-cell">
+        </button>
+        <button type="button" className="stat-cell" onClick={() => onNavigate("moments")}>
           <div className="stat-k">Moments</div>
           <div className="stat-v">{blog.dynamics.length}</div>
-        </div>
-        <div className="stat-cell">
+        </button>
+        <button type="button" className="stat-cell" onClick={() => onNavigate("anime")}>
           <div className="stat-k">Watching</div>
           <div className="stat-v">{blog.watching.length}</div>
-        </div>
-        <div className="stat-cell">
+        </button>
+        <button type="button" className="stat-cell" onClick={() => onNavigate("gallery")}>
           <div className="stat-k">Photographs</div>
           <div className="stat-v">{totalPhotos}</div>
-        </div>
+        </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 32 }}>
+      <div className="overview-columns">
         <div>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, letterSpacing: "0.14em", color: "var(--accent)", marginBottom: 12 }}>
             SITE COLOPHON
@@ -71,14 +71,19 @@ export function OverviewPage({ onNavigate }: { onNavigate: (tab: TabKey) => void
             RECENT MOMENTS
           </div>
           {blog.dynamics.slice(0, 4).map((d, i) => (
-            <div key={i} style={{ padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
+            <button
+              key={i}
+              type="button"
+              className="overview-moment-item"
+              onClick={() => onNavigate("moments")}
+            >
               <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)", marginBottom: 3 }}>
                 {d.date}
               </div>
               <div style={{ fontSize: 13, color: "var(--text-b)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {d.text.split("\n")[0]}
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </div>

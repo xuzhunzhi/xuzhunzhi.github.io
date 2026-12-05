@@ -145,7 +145,7 @@ export function MomentsPage() {
     .filter(({ d }) => filter === "all" || (d.tag || "note") === filter);
 
   return (
-    <div style={{ maxWidth: 780, margin: "0 auto" }}>
+    <div>
       <div className="page-hd">
         <div>
           <h1>

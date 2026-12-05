@@ -139,17 +139,33 @@ fn parse_json_or(opt: Option<String>, fallback: Value) -> Value {
 pub async fn github_pull_blog(config: VaultConfig) -> Result<PulledBlogData, String> {
     let client = build_client(&config.token)?;
 
-    let site_raw = fetch_text_file(&client, &config, "source/_data/site.json").await?;
-    let dynamics_raw = fetch_text_file(&client, &config, "source/_data/dynamics.json").await?;
-    let watching_raw = fetch_text_file(&client, &config, "source/_data/watching.json").await?;
-    let drafts_raw = fetch_text_file(&client, &config, "source/_data/watching-drafts.json").await?;
-    let gallery_raw = fetch_text_file(&client, &config, "source/_data/gallery.json").await?;
-    let collections_raw = fetch_text_file(&client, &config, "source/_data/collections.json").await?;
-    let pinned_raw = fetch_text_file(&client, &config, "source/_data/pinned.json").await?;
-    let friends_raw = fetch_text_file(&client, &config, "source/_data/friends.json").await?;
-    let music_raw = fetch_text_file(&client, &config, "source/_data/music.json").await?;
+    let spawn_fetch = |path: &'static str| {
+        let c = client.clone();
+        let cfg = config.clone();
+        tokio::spawn(async move { fetch_text_file(&c, &cfg, path).await })
+    };
 
-    // List source/_posts
+    let h_site = spawn_fetch("source/_data/site.json");
+    let h_dynamics = spawn_fetch("source/_data/dynamics.json");
+    let h_watching = spawn_fetch("source/_data/watching.json");
+    let h_drafts = spawn_fetch("source/_data/watching-drafts.json");
+    let h_gallery = spawn_fetch("source/_data/gallery.json");
+    let h_collections = spawn_fetch("source/_data/collections.json");
+    let h_pinned = spawn_fetch("source/_data/pinned.json");
+    let h_friends = spawn_fetch("source/_data/friends.json");
+    let h_music = spawn_fetch("source/_data/music.json");
+
+    let site_raw = h_site.await.map_err(|e| format!("任务失败: {e}"))??;
+    let dynamics_raw = h_dynamics.await.map_err(|e| format!("任务失败: {e}"))??;
+    let watching_raw = h_watching.await.map_err(|e| format!("任务失败: {e}"))??;
+    let drafts_raw = h_drafts.await.map_err(|e| format!("任务失败: {e}"))??;
+    let gallery_raw = h_gallery.await.map_err(|e| format!("任务失败: {e}"))??;
+    let collections_raw = h_collections.await.map_err(|e| format!("任务失败: {e}"))??;
+    let pinned_raw = h_pinned.await.map_err(|e| format!("任务失败: {e}"))??;
+    let friends_raw = h_friends.await.map_err(|e| format!("任务失败: {e}"))??;
+    let music_raw = h_music.await.map_err(|e| format!("任务失败: {e}"))??;
+
+    // List source/_posts and fetch markdown files concurrently
     let posts_url = format!(
         "https://api.github.com/repos/{}/{}/contents/source/_posts?ref={}",
         config.owner,
@@ -164,17 +180,25 @@ pub async fn github_pull_blog(config: VaultConfig) -> Result<PulledBlogData, Str
         .map_err(|e| format!("读取文章目录失败: {e}"))?;
     if list_res.status().is_success() {
         let arr: Vec<Value> = list_res.json().await.unwrap_or_default();
+        let mut join_set = tokio::task::JoinSet::new();
         for item in arr {
-            let name = item["name"].as_str().unwrap_or("");
+            let name = item["name"].as_str().unwrap_or("").to_string();
             if !name.ends_with(".md") {
                 continue;
             }
-            let path = format!("source/_posts/{name}");
-            if let Ok(Some(content)) = fetch_text_file(&client, &config, &path).await {
-                posts.push(RawPostFile {
-                    name: name.to_string(),
-                    content,
-                });
+            let c = client.clone();
+            let cfg = config.clone();
+            join_set.spawn(async move {
+                let path = format!("source/_posts/{name}");
+                match fetch_text_file(&c, &cfg, &path).await {
+                    Ok(Some(content)) => Some(RawPostFile { name, content }),
+                    _ => None,
+                }
+            });
+        }
+        while let Some(res) = join_set.join_next().await {
+            if let Ok(Some(post)) = res {
+                posts.push(post);
             }
         }
     }
