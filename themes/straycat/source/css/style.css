@@ -191,8 +191,8 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   transition:color .28s ease,text-shadow .28s ease;
 }
 .hero-title em{font-style:italic;color:var(--accent);transition:color .28s ease,text-shadow .28s ease}
-.hero-title:hover{color:#fff;text-shadow:0 0 18px rgba(212,162,78,.3),0 1px 0 rgba(212,162,78,.25)}
-.hero-title:hover em{color:var(--accent-bright);text-shadow:0 0 24px rgba(212,162,78,.45)}
+.hero-title:hover{color:#fbf5e6;text-shadow:0 0 1px rgba(212,162,78,.92),0 2px 12px rgba(212,162,78,.55),0 0 30px rgba(212,162,78,.38)}
+.hero-title:hover em{color:var(--accent-bright);text-shadow:0 0 2px rgba(229,184,105,.9),0 2px 14px rgba(212,162,78,.65),0 0 32px rgba(212,162,78,.45)}
 .hero-sub{
   color:var(--text-m);
   font-size:14px;
@@ -1596,8 +1596,8 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   transition:color .28s ease,text-shadow .28s ease;
 }
 .about-name em{font-style:italic;color:var(--accent);transition:color .28s ease,text-shadow .28s ease}
-.about-name:hover{color:#fff;text-shadow:0 0 20px rgba(212,162,78,.3),0 1px 0 rgba(212,162,78,.25)}
-.about-name:hover em{color:var(--accent-bright);text-shadow:0 0 26px rgba(212,162,78,.45)}
+.about-name:hover{color:#fbf5e6;text-shadow:0 0 1px rgba(212,162,78,.92),0 2px 12px rgba(212,162,78,.55),0 0 30px rgba(212,162,78,.38)}
+.about-name:hover em{color:var(--accent-bright);text-shadow:0 0 2px rgba(229,184,105,.9),0 2px 14px rgba(212,162,78,.65),0 0 32px rgba(212,162,78,.45)}
 .about-aka{
   font-family:var(--font-mono);
   font-size:12px;
