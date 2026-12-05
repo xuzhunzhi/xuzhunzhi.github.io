@@ -100,7 +100,10 @@ async fn fetch_text_file(
     let bytes = B64
         .decode(b64)
         .map_err(|e| format!("解码 {repo_path} 失败: {e}"))?;
-    let text = String::from_utf8(bytes).map_err(|e| format!("UTF-8 解码 {repo_path} 失败: {e}"))?;
+    let text = String::from_utf8(bytes)
+        .map_err(|e| format!("UTF-8 解码 {repo_path} 失败: {e}"))?
+        .trim_start_matches('\u{feff}')
+        .to_string();
     Ok(Some(text))
 }
 
@@ -126,7 +129,7 @@ pub struct PulledBlogData {
 
 fn parse_json_or(opt: Option<String>, fallback: Value) -> Value {
     match opt {
-        Some(s) => serde_json::from_str(&s).unwrap_or(fallback),
+        Some(s) => serde_json::from_str(s.trim_start_matches('\u{feff}')).unwrap_or(fallback),
         None => fallback,
     }
 }

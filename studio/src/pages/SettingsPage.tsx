@@ -174,7 +174,7 @@ export function SettingsPage() {
                 <input
                   type="text"
                   className="settings-inp mono"
-                  placeholder="/music/xxx.mp3 或音频 URL"
+                  placeholder="/audio/xxx.flac 或音频 URL"
                   value={m.url}
                   onChange={(e) =>
                     setMusic((prev) => prev.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))
