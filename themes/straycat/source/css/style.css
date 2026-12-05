@@ -33,6 +33,7 @@
 @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;font-display:swap;src:url('/fonts/cormorant-garamond-latin-600-normal.woff2') format('woff2')}
 @font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:400;font-display:swap;src:url('/fonts/cormorant-garamond-latin-400-italic.woff2') format('woff2')}
 @font-face{font-family:'DM Mono';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/dm-mono-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'ZCOOL XiaoWei';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/zcool-xiaowei-brand.woff2') format('woff2')}
 
 /* ===== 基础重置与全局质感 ===== */
 *{box-sizing:border-box;margin:0;padding:0}
@@ -97,13 +98,14 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
 .site-header .wrap{display:flex;justify-content:space-between;align-items:center;gap:24px}
 .brand{
   font-family:var(--font-serif);
-  font-weight:600;
+  font-weight:500;
   font-size:21px;
   color:var(--text-p);
-  letter-spacing:.04em;
+  letter-spacing:.03em;
   display:inline-flex;
-  align-items:center;
-  gap:8px;
+  align-items:baseline;
+  gap:7px;
+  white-space:nowrap;
   transition:color .22s ease,opacity .22s ease;
 }
 .brand::before{
@@ -113,9 +115,37 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   border-radius:50%;
   background:var(--accent);
   opacity:.9;
+  align-self:center;
+  margin-right:2px;
+  flex-shrink:0;
   transition:transform .24s cubic-bezier(.22,.61,.36,1),box-shadow .24s ease;
 }
+.brand-en{
+  font-family:var(--font-serif);
+  font-size:22px;
+  font-weight:500;
+  letter-spacing:.03em;
+  line-height:1;
+}
+.brand-en.is-suffix{
+  font-style:italic;
+  font-weight:400;
+  color:var(--accent);
+  transition:color .22s ease,text-shadow .22s ease;
+}
+.brand-zh{
+  font-family:'ZCOOL XiaoWei','Songti SC','PingFang SC',serif;
+  font-size:18px;
+  font-weight:400;
+  letter-spacing:.1em;
+  line-height:1;
+}
+.brand-zh.is-suffix{
+  color:var(--accent);
+  transition:color .22s ease,text-shadow .22s ease;
+}
 .brand:hover{color:#fff}
+.brand:hover .is-suffix{color:var(--accent-bright);text-shadow:0 0 14px rgba(212,162,78,.35)}
 .brand:hover::before{transform:scale(1.38);box-shadow:0 0 8px rgba(212,162,78,.65)}
 .brand:active{opacity:.82}
 .header-mobile-right{display:none;align-items:center;gap:12px}
