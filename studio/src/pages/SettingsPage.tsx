@@ -196,13 +196,13 @@ export function SettingsPage() {
 
       {/* 03 · 背景音乐 */}
       <section className="settings-sec">
-        <div className="settings-sec-hd" style={{ justifyContent: "space-between" }}>
+        <div className="settings-sec-hd" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
             <span className="settings-sec-eyebrow">03 · BACKGROUND MUSIC</span>
             <span className="settings-sec-title">背景音乐 ({music.length})</span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <label className="btn-text" style={{ cursor: "pointer" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <label className="btn btn-ghost" style={{ cursor: "pointer", padding: "5px 11px", fontSize: 12 }}>
               + 上传音频
               <input
                 type="file"
@@ -216,7 +216,8 @@ export function SettingsPage() {
             </label>
             <button
               type="button"
-              className="btn-text"
+              className="btn btn-ghost"
+              style={{ padding: "5px 11px", fontSize: 12 }}
               onClick={() => setMusic((prev) => [...prev, { title: "", url: "" }])}
             >
               + 添加链接
@@ -224,85 +225,143 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="settings-sheet">
-          {music.length === 0 ? (
-            <div className="settings-empty">暂无曲目，点击右上角「+ 添加曲目」</div>
-          ) : (
-            music.map((m, idx) => (
-              <div key={idx} className="settings-list-row" style={{ gridTemplateColumns: "180px 1fr auto" }}>
-                <input
-                  type="text"
-                  className="settings-inp"
-                  placeholder="曲名"
-                  value={m.title}
-                  onChange={(e) =>
-                    setMusic((prev) => prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))
-                  }
-                />
-                <input
-                  type="text"
-                  className="settings-inp mono"
-                  placeholder="/audio/xxx.flac 或音频 URL"
-                  value={m.url}
-                  onChange={(e) =>
-                    setMusic((prev) => prev.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))
-                  }
-                />
-                <button
-                  type="button"
-                  className="btn-text danger"
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: `删除曲目「${m.title || "未命名"}」？`,
-                      message: "移除后点击「保存全部配置」生效。",
-                      confirmText: "确认删除",
-                    });
-                    if (ok) setMusic((prev) => prev.filter((_, i) => i !== idx));
-                  }}
-                >
-                  删除
-                </button>
+        {music.length === 0 ? (
+          <div className="settings-empty-card">
+            <span>歌单为空，可上传本地音频（.flac / .mp3）或添加音频链接</span>
+          </div>
+        ) : (
+          <div className="track-list">
+            {music.map((m, idx) => (
+              <div key={idx} className="track-card">
+                <div className="track-idx">{String(idx + 1).padStart(2, "0")}</div>
+                <div className="track-fields">
+                  <input
+                    type="text"
+                    className="track-title-inp"
+                    placeholder="曲目名称（如 Artist · Track）"
+                    value={m.title}
+                    onChange={(e) =>
+                      setMusic((prev) => prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))
+                    }
+                  />
+                  <input
+                    type="text"
+                    className="track-url-inp"
+                    placeholder="/audio/xxx.flac 或完整音频 URL"
+                    value={m.url}
+                    onChange={(e) =>
+                      setMusic((prev) => prev.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))
+                    }
+                  />
+                </div>
+                <div className="track-actions">
+                  {idx > 0 && (
+                    <button
+                      type="button"
+                      className="btn-text"
+                      title="上移"
+                      onClick={() =>
+                        setMusic((prev) => {
+                          const next = [...prev];
+                          [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                          return next;
+                        })
+                      }
+                    >
+                      ↑
+                    </button>
+                  )}
+                  {idx < music.length - 1 && (
+                    <button
+                      type="button"
+                      className="btn-text"
+                      title="下移"
+                      onClick={() =>
+                        setMusic((prev) => {
+                          const next = [...prev];
+                          [next[idx + 1], next[idx]] = [next[idx], next[idx + 1]];
+                          return next;
+                        })
+                      }
+                    >
+                      ↓
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-text danger"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `删除曲目「${m.title || "未命名"}」？`,
+                        message: "移除后点击「保存全部配置」生效。",
+                        confirmText: "确认删除",
+                      });
+                      if (ok) setMusic((prev) => prev.filter((_, i) => i !== idx));
+                    }}
+                  >
+                    删除
+                  </button>
+                </div>
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 04 · 友链 */}
       <section className="settings-sec">
-        <div className="settings-sec-hd" style={{ justifyContent: "space-between" }}>
+        <div className="settings-sec-hd" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
             <span className="settings-sec-eyebrow">04 · FRIENDS</span>
             <span className="settings-sec-title">友情链接 ({friends.length})</span>
           </div>
           <button
             type="button"
-            className="btn-text"
+            className="btn btn-ghost"
+            style={{ padding: "5px 11px", fontSize: 12 }}
             onClick={() => setFriends((prev) => [...prev, { name: "", url: "", desc: "" }])}
           >
             + 添加友链
           </button>
         </div>
 
-        <div className="settings-sheet">
-          {friends.length === 0 ? (
-            <div className="settings-empty">暂无友链，点击右上角「+ 添加友链」</div>
-          ) : (
-            friends.map((f, idx) => (
-              <div key={idx} className="settings-list-row" style={{ gridTemplateColumns: "150px 210px 1fr auto" }}>
+        {friends.length === 0 ? (
+          <div className="settings-empty-card">
+            <span>暂无友链，点击右上角「+ 添加友链」建立站点名录</span>
+          </div>
+        ) : (
+          <div className="friends-grid">
+            {friends.map((f, idx) => (
+              <div key={idx} className="friend-card">
+                <div className="friend-card-top">
+                  <input
+                    type="text"
+                    className="friend-name-inp"
+                    placeholder="站点名称"
+                    value={f.name}
+                    onChange={(e) =>
+                      setFriends((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="btn-text danger"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `删除友链「${f.name || "未命名"}」？`,
+                        message: "移除后点击「保存全部配置」生效。",
+                        confirmText: "确认删除",
+                      });
+                      if (ok) setFriends((prev) => prev.filter((_, i) => i !== idx));
+                    }}
+                  >
+                    删除
+                  </button>
+                </div>
                 <input
                   type="text"
-                  className="settings-inp"
-                  placeholder="站点名"
-                  value={f.name}
-                  onChange={(e) =>
-                    setFriends((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))
-                  }
-                />
-                <input
-                  type="text"
-                  className="settings-inp mono"
-                  placeholder="https://..."
+                  className="friend-url-inp"
+                  placeholder="https://example.com"
                   value={f.url}
                   onChange={(e) =>
                     setFriends((prev) => prev.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))
@@ -310,31 +369,17 @@ export function SettingsPage() {
                 />
                 <input
                   type="text"
-                  className="settings-inp"
-                  placeholder="简介"
+                  className="friend-desc-inp"
+                  placeholder="一句话介绍…"
                   value={f.desc || ""}
                   onChange={(e) =>
                     setFriends((prev) => prev.map((x, i) => (i === idx ? { ...x, desc: e.target.value } : x)))
                   }
                 />
-                <button
-                  type="button"
-                  className="btn-text danger"
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: `删除友链「${f.name || "未命名"}」？`,
-                      message: "移除后点击「保存全部配置」生效。",
-                      confirmText: "确认删除",
-                    });
-                    if (ok) setFriends((prev) => prev.filter((_, i) => i !== idx));
-                  }}
-                >
-                  删除
-                </button>
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
