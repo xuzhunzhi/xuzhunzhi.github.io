@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useStudio } from "../store/useStudioStore";
 import { compressImageFile, parseExifFromArrayBuffer, resolveBlogAssetUrl } from "../lib/image";
 import { todayDateStr } from "../lib/time";
@@ -5,6 +6,24 @@ import type { GalleryAlbum } from "../types/blog";
 
 export function GalleryPage() {
   const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
+
+  const toggleAlbum = (idx: number) => {
+    setExpanded((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
+  const allExpanded =
+    blog.gallery.albums.length > 0 && blog.gallery.albums.every((_, i) => !!expanded[i]);
+
+  const toggleAllAlbums = () => {
+    const next: Record<number, boolean> = {};
+    if (!allExpanded) {
+      blog.gallery.albums.forEach((_, i) => {
+        next[i] = true;
+      });
+    }
+    setExpanded(next);
+  };
 
   const updateAlbums = (nextAlbums: GalleryAlbum[], summary: string) => {
     const nextGallery = { albums: nextAlbums };
@@ -15,6 +34,13 @@ export function GalleryPage() {
   const handleNewAlbum = () => {
     const next = [{ name: `新相册 ${todayDateStr().slice(0, 7)}`, desc: "", images: [] }, ...blog.gallery.albums];
     updateAlbums(next, "新建相册");
+    setExpanded((prev) => {
+      const shifted: Record<number, boolean> = { 0: true };
+      Object.entries(prev).forEach(([k, v]) => {
+        if (v) shifted[Number(k) + 1] = true;
+      });
+      return shifted;
+    });
     showToast("已新建相册");
   };
 
@@ -93,109 +119,143 @@ export function GalleryPage() {
             图片与相册 <em>Gallery</em>
           </h1>
         </div>
-        <button type="button" className="btn btn-pub" onClick={handleNewAlbum}>
-          + 新建相册
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {blog.gallery.albums.length > 0 && (
+            <button type="button" className="btn btn-ghost" onClick={toggleAllAlbums}>
+              {allExpanded ? "全部收起" : "全部展开"}
+            </button>
+          )}
+          <button type="button" className="btn btn-pub" onClick={handleNewAlbum}>
+            + 新建相册
+          </button>
+        </div>
       </div>
 
-      {blog.gallery.albums.map((album, aIdx) => (
-        <div
-          key={aIdx}
-          style={{
-            paddingBottom: 28,
-            marginBottom: 28,
-            borderBottom: "1px solid var(--border)",
-          }}
-        >
-          <div className="album-hd">
-            <div className="album-hd-inputs">
-              <input
-                type="text"
-                className="hairline-input album-name-inp"
-                value={album.name}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  updateAlbums(
-                    blog.gallery.albums.map((a, i) => (i === aIdx ? { ...a, name: val } : a)),
-                    "修改相册名称"
-                  );
-                }}
-              />
-              <input
-                type="text"
-                className="hairline-input"
-                style={{ flex: 1, color: "var(--text-m)" }}
-                value={album.desc || ""}
-                placeholder="添加相册简介…"
-                onChange={(e) => {
-                  const val = e.target.value;
-                  updateAlbums(
-                    blog.gallery.albums.map((a, i) => (i === aIdx ? { ...a, desc: val } : a)),
-                    "修改相册简介"
-                  );
-                }}
-              />
-            </div>
+      {blog.gallery.albums.map((album, aIdx) => {
+        const isOpen = !!expanded[aIdx];
+        const previewImgs = album.images.slice(0, 4);
+        return (
+          <div key={aIdx} className={`album-block${isOpen ? " is-open" : ""}`}>
+            <div className="album-hd">
+              <button
+                type="button"
+                className="album-toggle-btn"
+                onClick={() => toggleAlbum(aIdx)}
+                aria-expanded={isOpen}
+              >
+                <span className={`album-chevron${isOpen ? " is-open" : ""}`}>▸</span>
+                <span className="album-count-pill">{album.images.length} 张</span>
+              </button>
 
-            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <label className="btn btn-ghost" style={{ cursor: "pointer" }}>
-                + 上传照片
+              <div className="album-hd-inputs">
                 <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  style={{ display: "none" }}
-                  onChange={async (e) => {
-                    await handleUploadPhotos(aIdx, Array.from(e.target.files || []));
-                    e.target.value = "";
+                  type="text"
+                  className="hairline-input album-name-inp"
+                  value={album.name}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    updateAlbums(
+                      blog.gallery.albums.map((a, i) => (i === aIdx ? { ...a, name: val } : a)),
+                      "修改相册名称"
+                    );
                   }}
                 />
-              </label>
-              <button type="button" className="btn-text danger" onClick={() => handleDeleteAlbum(aIdx)}>
-                删除相册
-              </button>
-            </div>
-          </div>
+                <input
+                  type="text"
+                  className="hairline-input"
+                  style={{ flex: 1, color: "var(--text-m)" }}
+                  value={album.desc || ""}
+                  placeholder="添加相册简介…"
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    updateAlbums(
+                      blog.gallery.albums.map((a, i) => (i === aIdx ? { ...a, desc: val } : a)),
+                      "修改相册简介"
+                    );
+                  }}
+                />
+              </div>
 
-          <div className="photo-grid">
-            {album.images.map((img, pIdx) => {
-              const url = resolveBlogAssetUrl(img.src, staged, vault);
-              return (
-                <div key={pIdx} className="photo-card">
-                  <div className="photo-thumb">
-                    <img src={url} alt={img.caption || ""} loading="lazy" />
-                  </div>
-                  <div style={{ padding: "8px 10px" }}>
-                    <input
-                      type="text"
-                      className="hairline-input"
-                      value={img.caption || ""}
-                      placeholder="无标题"
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const next = blog.gallery.albums.map((a, i) =>
-                          i === aIdx
-                            ? { ...a, images: a.images.map((x, j) => (j === pIdx ? { ...x, caption: val } : x)) }
-                            : a
-                        );
-                        updateAlbums(next, "修改照片标题");
-                      }}
+              {!isOpen && previewImgs.length > 0 && (
+                <div className="album-mini-strip" onClick={() => toggleAlbum(aIdx)}>
+                  {previewImgs.map((img, i) => (
+                    <img
+                      key={i}
+                      src={resolveBlogAssetUrl(img.src, staged, vault)}
+                      alt=""
+                      loading="lazy"
                     />
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
-                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--text-m)" }}>
-                        {img.date || "—"}
-                      </span>
-                      <button type="button" className="btn-text danger" onClick={() => handleDeletePhoto(aIdx, pIdx)}>
-                        移除
-                      </button>
-                    </div>
-                  </div>
+                  ))}
                 </div>
-              );
-            })}
+              )}
+
+              <div className="album-actions">
+                <label className="btn btn-ghost" style={{ cursor: "pointer", padding: "5px 10px", fontSize: 12 }}>
+                  + 上传
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    style={{ display: "none" }}
+                    onChange={async (e) => {
+                      await handleUploadPhotos(aIdx, Array.from(e.target.files || []));
+                      setExpanded((prev) => ({ ...prev, [aIdx]: true }));
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <button type="button" className="btn-text danger" onClick={() => handleDeleteAlbum(aIdx)}>
+                  删除
+                </button>
+              </div>
+            </div>
+
+            {isOpen && (
+              <div className="photo-grid">
+                {album.images.length === 0 ? (
+                  <div style={{ gridColumn: "1 / -1", padding: "14px 0", fontSize: 12.5, color: "var(--text-m)" }}>
+                    此相册暂无照片，点击右上角「+ 上传」添加。
+                  </div>
+                ) : (
+                  album.images.map((img, pIdx) => {
+                    const url = resolveBlogAssetUrl(img.src, staged, vault);
+                    return (
+                      <div key={pIdx} className="photo-card">
+                        <div className="photo-thumb">
+                          <img src={url} alt={img.caption || ""} loading="lazy" />
+                        </div>
+                        <div className="photo-card-meta">
+                          <input
+                            type="text"
+                            className="hairline-input photo-caption-inp"
+                            value={img.caption || ""}
+                            placeholder="无标题"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              const next = blog.gallery.albums.map((a, i) =>
+                                i === aIdx
+                                  ? { ...a, images: a.images.map((x, j) => (j === pIdx ? { ...x, caption: val } : x)) }
+                                  : a
+                              );
+                              updateAlbums(next, "修改照片标题");
+                            }}
+                          />
+                          <div className="photo-card-foot">
+                            <span>{img.date || "—"}</span>
+                            <button type="button" className="btn-text danger" style={{ padding: "1px 4px", fontSize: 11 }} onClick={() => handleDeletePhoto(aIdx, pIdx)}>
+                              移除
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
