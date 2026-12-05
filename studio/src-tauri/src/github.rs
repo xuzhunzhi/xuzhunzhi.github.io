@@ -1,6 +1,6 @@
 use crate::vault::VaultConfig;
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
-use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, USER_AGENT};
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CACHE_CONTROL, USER_AGENT};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -11,6 +11,7 @@ fn build_client(token: &str) -> Result<reqwest::Client, String> {
         ACCEPT,
         HeaderValue::from_static("application/vnd.github+json"),
     );
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     let auth_val = HeaderValue::from_str(&format!("Bearer {}", token.trim()))
         .map_err(|e| format!("无效 Token 格式: {e}"))?;
     headers.insert(AUTHORIZATION, auth_val);

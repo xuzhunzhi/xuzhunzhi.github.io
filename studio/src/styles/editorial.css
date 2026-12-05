@@ -33,11 +33,11 @@ html, body, #root { height: 100%; background: var(--bg); color: var(--text-p); f
 .topbar {
   position: sticky; top: 0; z-index: 100;
   height: 54px; padding: 0 28px;
-  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px;
   background: rgba(10, 10, 8, 0.92); backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
-.topbar-left { display: flex; align-items: center; gap: 12px; }
+.topbar-left { display: flex; align-items: center; gap: 12px; justify-self: start; }
 .brand-btn {
   display: inline-flex; align-items: baseline; gap: 8px;
   background: transparent; border: 0; cursor: pointer;
@@ -51,7 +51,7 @@ html, body, #root { height: 100%; background: var(--bg); color: var(--text-p); f
   border: 1px solid rgba(126, 168, 136, 0.35); color: var(--sage);
   background: rgba(126, 168, 136, 0.08);
 }
-.nav-tabs { display: flex; align-items: stretch; height: 54px; gap: 24px; }
+.nav-tabs { display: flex; align-items: stretch; height: 54px; gap: 24px; justify-self: center; }
 .nav-tab {
   position: relative; background: transparent; border: 0; cursor: pointer;
   font-size: 13px; color: var(--text-m); padding: 0 2px;
@@ -63,7 +63,7 @@ html, body, #root { height: 100%; background: var(--bg); color: var(--text-p); f
   content: ""; position: absolute; left: 0; right: 0; bottom: 0;
   height: 2px; background: var(--accent);
 }
-.topbar-right { display: flex; align-items: center; gap: 8px; }
+.topbar-right { display: flex; align-items: center; gap: 8px; justify-self: end; }
 .main-content { flex: 1; width: 100%; max-width: 1260px; margin: 0 auto; padding: 30px 28px 64px; }
 
 /* Page Header */
@@ -365,7 +365,7 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
 /* Mobile / Android Responsive Layout */
 @media (max-width: 760px) {
   .topbar {
-    height: auto; padding: 10px 14px; flex-wrap: wrap; gap: 8px;
+    display: flex; height: auto; padding: 10px 14px; flex-wrap: wrap; justify-content: space-between; gap: 8px;
   }
   .status-pill { display: none; }
   .nav-tabs {

@@ -95,7 +95,7 @@ function StudioShell() {
         </nav>
 
         <div className="topbar-right">
-          <button type="button" className="btn btn-ghost" disabled={syncing} onClick={handleSync}>
+          <button type="button" className="btn btn-ghost" style={{ minWidth: 74 }} disabled={syncing} onClick={handleSync}>
             {syncing ? "同步中…" : "同步"}
           </button>
           <button type="button" className="btn btn-pub" onClick={() => setStagingOpen(true)}>
