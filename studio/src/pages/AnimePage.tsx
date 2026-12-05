@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
 import { compressImageFile, resolveBlogAssetUrl } from "../lib/image";
 import { moegirlFetch, openExternalUrl, type MoegirlResult } from "../lib/tauri";
@@ -36,6 +36,17 @@ export function AnimePage() {
   const [showLinks, setShowLinks] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [moegirlRes, setMoegirlRes] = useState<MoegirlResult | null>(null);
+  const [groupBySeries, setGroupBySeries] = useState(true);
+  const [openSeries, setOpenSeries] = useState<Record<string, boolean>>({});
+
+  const allSeriesNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const w of blog.watching) {
+      const s = (w.series || "").trim();
+      if (s) set.add(s);
+    }
+    return Array.from(set);
+  }, [blog.watching]);
 
   const openModal = (item: AnimeItem, idx: number, asDraft: boolean) => {
     setEditIdx(idx);
@@ -165,6 +176,109 @@ export function AnimePage() {
           .map((w, idx) => ({ w, idx, draft: false }))
           .filter(({ w }) => filter === "all" || w.status === filter);
 
+  type VisibleEntry = { w: AnimeItem; idx: number; draft: boolean };
+  type DisplayUnit =
+    | { kind: "single"; entry: VisibleEntry }
+    | { kind: "series"; name: string; entries: VisibleEntry[] };
+
+  const displayUnits = useMemo<DisplayUnit[]>(() => {
+    if (!groupBySeries || filter === "drafts") {
+      return visibleItems.map((entry) => ({ kind: "single", entry }));
+    }
+    const counts = new Map<string, number>();
+    for (const e of visibleItems) {
+      const s = (e.w.series || "").trim();
+      if (s) counts.set(s, (counts.get(s) || 0) + 1);
+    }
+    const seriesMap = new Map<string, VisibleEntry[]>();
+    const out: DisplayUnit[] = [];
+    for (const e of visibleItems) {
+      const s = (e.w.series || "").trim();
+      if (s && (counts.get(s) || 0) >= 2) {
+        let bucket = seriesMap.get(s);
+        if (!bucket) {
+          bucket = [];
+          seriesMap.set(s, bucket);
+          out.push({ kind: "series", name: s, entries: bucket });
+        }
+        bucket.push(e);
+      } else {
+        out.push({ kind: "single", entry: e });
+      }
+    }
+    return out;
+  }, [visibleItems, groupBySeries, filter]);
+
+  const toggleSeries = (name: string) => {
+    setOpenSeries((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
+
+  const renderAnimeCard = ({ w, idx, draft }: VisibleEntry) => {
+    const posterUrl = resolveBlogAssetUrl(w.cover, staged, vault);
+    return (
+      <div key={`${draft ? "d" : "w"}-${idx}`} className="anime-card">
+        <div className="anime-card-body">
+          <div className="anime-poster" onClick={() => openModal(w, idx, draft)}>
+            {posterUrl ? <img src={posterUrl} alt={w.title} loading="lazy" /> : <span>NO COVER</span>}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)" }}>
+              <span style={{ color: "var(--accent)" }}>
+                {draft ? "草稿" : STATUS_MAP[w.status] || w.status}
+              </span>
+              {" · "}
+              {w.format === "movie" ? "剧场版" : "TV版"}
+              {w.series ? ` · ${w.series}` : ""}
+            </div>
+            <div style={{ fontFamily: "var(--font-serif)", fontSize: 18, fontWeight: 500, marginTop: 4 }}>
+              {w.title || "未命名"}
+            </div>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--accent)", marginTop: 4 }}>
+              {w.format === "movie"
+                ? w.finishedAt
+                  ? `${w.finishedAt} 看完`
+                  : "剧场版"
+                : `${w.progress || "0"} / ${w.total || "?"} 集`}
+              {w.rating ? ` · ★ ${w.rating}` : ""}
+            </div>
+            {w.note && <div className="anime-note-clamp">{w.note}</div>}
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            paddingTop: 10,
+            borderTop: "1px solid rgba(255,255,255,0.05)",
+          }}
+        >
+          <div>
+            {!draft && w.status === "watching" && w.format !== "movie" && (
+              <button
+                type="button"
+                className="btn btn-pub"
+                style={{ padding: "3px 10px", fontSize: 11 }}
+                onClick={() => handlePlusEp(idx)}
+              >
+                ＋1 集
+              </button>
+            )}
+          </div>
+          <div style={{ display: "flex", gap: 12 }}>
+            <button type="button" className="btn-text" onClick={() => openModal(w, idx, draft)}>
+              编辑
+            </button>
+            <button type="button" className="btn-text danger" onClick={() => handleDelete(idx, draft)}>
+              删除
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div>
       <div className="page-hd">
@@ -173,9 +287,20 @@ export function AnimePage() {
             番剧 <em>Watching</em>
           </h1>
         </div>
-        <button type="button" className="btn btn-pub" onClick={() => openModal(EMPTY_ANIME, -1, false)}>
-          + 添加番剧 / 剧场版
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {allSeriesNames.length > 0 && filter !== "drafts" && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setGroupBySeries((v) => !v)}
+            >
+              {groupBySeries ? "合集折叠中" : "已平铺全部"}
+            </button>
+          )}
+          <button type="button" className="btn btn-pub" onClick={() => openModal(EMPTY_ANIME, -1, false)}>
+            + 添加番剧 / 剧场版
+          </button>
+        </div>
       </div>
 
       <div className="filter-tabs">
@@ -200,69 +325,111 @@ export function AnimePage() {
       </div>
 
       <div className="anime-grid">
-        {visibleItems.map(({ w, idx, draft }) => {
-          const posterUrl = resolveBlogAssetUrl(w.cover, staged, vault);
+        {displayUnits.map((unit) => {
+          if (unit.kind === "single") {
+            return renderAnimeCard(unit.entry);
+          }
+          const isOpen = !!openSeries[unit.name];
+          const covers: string[] = [];
+          for (const e of unit.entries) {
+            const url = resolveBlogAssetUrl(e.w.cover, staged, vault);
+            if (url && !covers.includes(url)) covers.push(url);
+            if (covers.length >= 3) break;
+          }
+          const ratings = unit.entries
+            .map((e) => parseFloat(e.w.rating || ""))
+            .filter((n) => !Number.isNaN(n));
+          const avgRating = ratings.length
+            ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1)
+            : "";
+          const finishedCount = unit.entries.filter((e) => e.w.status === "finished").length;
+
           return (
-            <div key={`${draft ? "d" : "w"}-${idx}`} className="anime-card">
-              <div className="anime-card-body">
-                <div className="anime-poster" onClick={() => openModal(w, idx, draft)}>
-                  {posterUrl ? <img src={posterUrl} alt={w.title} loading="lazy" /> : <span>NO COVER</span>}
+            <Fragment key={`series-${unit.name}`}>
+              <div className={`anime-card anime-series-card${isOpen ? " is-open" : ""}`}>
+                <div className="anime-card-body">
+                  <div className="anime-stack" onClick={() => toggleSeries(unit.name)}>
+                    {covers[2] && (
+                      <div className="anime-stack-layer layer-2">
+                        <img src={covers[2]} alt="" loading="lazy" />
+                      </div>
+                    )}
+                    {covers[1] && (
+                      <div className="anime-stack-layer layer-1">
+                        <img src={covers[1]} alt="" loading="lazy" />
+                      </div>
+                    )}
+                    <div className="anime-stack-layer">
+                      {covers[0] ? <img src={covers[0]} alt={unit.name} loading="lazy" /> : <span>SERIES</span>}
+                    </div>
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)" }}>
+                      <span className="tag-badge" style={{ marginRight: 6 }}>合集</span>
+                      {unit.entries.length} 部作品
+                    </div>
+                    <div style={{ fontFamily: "var(--font-serif)", fontSize: 19, fontWeight: 500, marginTop: 6 }}>
+                      {unit.name}
+                    </div>
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--accent)", marginTop: 4 }}>
+                      已看完 {finishedCount} / {unit.entries.length}
+                      {avgRating ? ` · 均分 ★ ${avgRating}` : ""}
+                    </div>
+                    <div className="anime-note-clamp" style={{ color: "var(--text-m)" }}>
+                      {unit.entries.map((e) => e.w.title).join(" / ")}
+                    </div>
+                  </div>
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)" }}>
-                    <span style={{ color: "var(--accent)" }}>
-                      {draft ? "草稿" : STATUS_MAP[w.status] || w.status}
-                    </span>
-                    {" · "}
-                    {w.format === "movie" ? "剧场版" : "TV版"}
-                    {w.series ? ` · ${w.series}` : ""}
-                  </div>
-                  <div style={{ fontFamily: "var(--font-serif)", fontSize: 18, fontWeight: 500, marginTop: 4 }}>
-                    {w.title || "未命名"}
-                  </div>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--accent)", marginTop: 4 }}>
-                    {w.format === "movie"
-                      ? w.finishedAt
-                        ? `${w.finishedAt} 看完`
-                        : "剧场版"
-                      : `${w.progress || "0"} / ${w.total || "?"} 集`}
-                    {w.rating ? ` · ★ ${w.rating}` : ""}
-                  </div>
-                  {w.note && <div className="anime-note-clamp">{w.note}</div>}
+
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    paddingTop: 10,
+                    borderTop: "1px solid rgba(255,255,255,0.05)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ padding: "3px 10px", fontSize: 11.5 }}
+                    onClick={() => toggleSeries(unit.name)}
+                  >
+                    {isOpen ? "收起合集 ↑" : `展开合集 (${unit.entries.length}) ↓`}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-text"
+                    onClick={() => openModal({ ...EMPTY_ANIME, series: unit.name }, -1, false)}
+                  >
+                    + 添加同系列
+                  </button>
                 </div>
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  paddingTop: 10,
-                  borderTop: "1px solid rgba(255,255,255,0.05)",
-                }}
-              >
-                <div>
-                  {!draft && w.status === "watching" && w.format !== "movie" && (
-                    <button
-                      type="button"
-                      className="btn btn-pub"
-                      style={{ padding: "3px 10px", fontSize: 11 }}
-                      onClick={() => handlePlusEp(idx)}
-                    >
-                      ＋1 集
+              {isOpen && (
+                <div className="anime-series-drawer">
+                  <div className="anime-series-drawer-hd">
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+                      <span className="tag-badge">SERIES</span>
+                      <span style={{ fontFamily: "var(--font-serif)", fontSize: 18, color: "var(--text-p)" }}>
+                        {unit.name}
+                      </span>
+                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)" }}>
+                        {unit.entries.length} 部
+                      </span>
+                    </div>
+                    <button type="button" className="btn-text" onClick={() => toggleSeries(unit.name)}>
+                      收起 ×
                     </button>
-                  )}
+                  </div>
+                  <div className="anime-grid">
+                    {unit.entries.map((entry) => renderAnimeCard(entry))}
+                  </div>
                 </div>
-                <div style={{ display: "flex", gap: 12 }}>
-                  <button type="button" className="btn-text" onClick={() => openModal(w, idx, draft)}>
-                    编辑
-                  </button>
-                  <button type="button" className="btn-text danger" onClick={() => handleDelete(idx, draft)}>
-                    删除
-                  </button>
-                </div>
-              </div>
-            </div>
+              )}
+            </Fragment>
           );
         })}
       </div>
@@ -440,12 +607,18 @@ export function AnimePage() {
                     <span>系列</span>
                     <input
                       type="text"
+                      list="anime-series-list"
                       className="hairline-input"
-                      style={{ width: 130 }}
+                      style={{ width: 140 }}
                       value={form.series || ""}
                       onChange={(e) => setForm((prev) => ({ ...prev, series: e.target.value }))}
-                      placeholder="可选合集名"
+                      placeholder="选择或输入合集名"
                     />
+                    <datalist id="anime-series-list">
+                      {allSeriesNames.map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
                   </div>
                 </div>
 
