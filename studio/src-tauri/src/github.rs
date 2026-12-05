@@ -255,14 +255,23 @@ pub async fn github_push_atomic(
     let base = format!("https://api.github.com/repos/{}/{}", config.owner, config.repo);
 
     // 1. Get branch HEAD commit SHA
-    let ref_url = format!("{base}/git/ref/heads/{}", urlencoding::encode(&config.branch));
+    let encoded_branch = config
+        .branch
+        .split('/')
+        .map(|seg| urlencoding::encode(seg).into_owned())
+        .collect::<Vec<_>>()
+        .join("/");
+    let get_ref_url = format!("{base}/git/ref/heads/{encoded_branch}");
+    let patch_ref_url = format!("{base}/git/refs/heads/{encoded_branch}");
     let ref_res = client
-        .get(&ref_url)
+        .get(&get_ref_url)
         .send()
         .await
-        .map_err(|e| format!("获取分支 HEAD 失败: {e}"))?;
+        .map_err(|e| format!("获取分支 HEAD 失败: {}", format_reqwest_err(&e)))?;
     if !ref_res.status().is_success() {
-        return Err(format!("获取分支 HEAD 返回 {}", ref_res.status()));
+        let code = ref_res.status();
+        let err_txt = ref_res.text().await.unwrap_or_default();
+        return Err(format!("获取分支 HEAD 返回 ({code}): {err_txt}"));
     }
     let ref_json: Value = ref_res.json().await.map_err(|e| e.to_string())?;
     let head_sha = ref_json["object"]["sha"]
@@ -272,14 +281,17 @@ pub async fn github_push_atomic(
 
     // 2. Get base tree SHA
     let commit_url = format!("{base}/git/commits/{head_sha}");
-    let commit_json: Value = client
+    let commit_res = client
         .get(&commit_url)
         .send()
         .await
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("获取基准 Commit 失败: {}", format_reqwest_err(&e)))?;
+    if !commit_res.status().is_success() {
+        let code = commit_res.status();
+        let err_txt = commit_res.text().await.unwrap_or_default();
+        return Err(format!("获取基准 Commit 返回 ({code}): {err_txt}"));
+    }
+    let commit_json: Value = commit_res.json().await.map_err(|e| e.to_string())?;
     let base_tree_sha = commit_json["tree"]["sha"]
         .as_str()
         .ok_or("无法解析 base tree SHA")?
@@ -372,16 +384,16 @@ pub async fn github_push_atomic(
         .ok_or("无法解析新 Commit SHA")?
         .to_string();
 
-    // 6. Fast-forward branch ref
+    // 6. Fast-forward branch ref (GitHub REST API requires plural /git/refs/ for PATCH)
     let patch_res = client
-        .patch(&ref_url)
+        .patch(&patch_ref_url)
         .json(&json!({
             "sha": new_commit_sha,
             "force": false
         }))
         .send()
         .await
-        .map_err(|e| format!("更新分支引用失败: {e}"))?;
+        .map_err(|e| format!("更新分支引用失败: {}", format_reqwest_err(&e)))?;
     if !patch_res.status().is_success() {
         let code = patch_res.status();
         let err_txt = patch_res.text().await.unwrap_or_default();
