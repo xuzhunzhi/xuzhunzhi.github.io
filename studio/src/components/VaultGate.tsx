@@ -58,7 +58,7 @@ export function VaultGate() {
           连接 GitHub 仓库
         </h1>
         <p style={{ fontSize: 12.5, color: "var(--text-m)", marginBottom: 22 }}>
-          Token 存入 Windows 系统凭证管理器，下次打开自动登录。
+          Token 安全保存于本机凭证区，下次打开自动登录。
         </p>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>

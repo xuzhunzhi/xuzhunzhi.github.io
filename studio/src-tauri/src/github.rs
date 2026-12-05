@@ -4,6 +4,18 @@ use reqwest::header::{HeaderMap, HeaderValue, ACCEPT, AUTHORIZATION, CACHE_CONTR
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use std::error::Error as _;
+
+fn format_reqwest_err(e: &reqwest::Error) -> String {
+    let mut parts = vec![e.to_string()];
+    let mut cur = e.source();
+    while let Some(src) = cur {
+        parts.push(src.to_string());
+        cur = src.source();
+    }
+    parts.join(" -> ")
+}
+
 fn build_client(token: &str) -> Result<reqwest::Client, String> {
     let mut headers = HeaderMap::new();
     headers.insert(USER_AGENT, HeaderValue::from_static("StraycatStudio/1.0"));
@@ -38,7 +50,7 @@ pub async fn github_verify_repo(config: VaultConfig) -> Result<RepoInfo, String>
         .get(&url)
         .send()
         .await
-        .map_err(|e| format!("网络请求失败: {e}"))?;
+        .map_err(|e| format!("网络请求失败: {}", format_reqwest_err(&e)))?;
 
     if !res.status().is_success() {
         let code = res.status();
@@ -83,7 +95,7 @@ async fn fetch_text_file(
                 break;
             }
             Err(e) => {
-                last_err = e.to_string();
+                last_err = format_reqwest_err(&e);
             }
         }
     }
