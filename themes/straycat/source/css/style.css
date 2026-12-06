@@ -1154,7 +1154,8 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   border-top:1px solid var(--border);
 }
 .comments{margin-top:52px;padding-top:24px;border-top:1px solid var(--border)}
-.comments .utterances{max-width:none}
+.comments .utterances,.comments .giscus,.giscus-host{max-width:none;width:100%}
+.comments .giscus-frame,.moment-comments .giscus-frame{width:100%;color-scheme:dark}
 .comments-focus{border-color:var(--accent)}
 
 /* ===== 动态（合并随笔 / Coffee·奶茶 / 拆机日志） ===== */
@@ -1345,6 +1346,8 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   stroke-linejoin:round;
 }
 .moment-action.liked .action-icon,.content-action.liked .action-icon{fill:currentColor;animation:likePop .32s cubic-bezier(.22,.61,.36,1)}
+.like-count{font-style:normal;font-family:var(--font-mono);font-size:11px;letter-spacing:.02em;color:var(--text-m);margin-left:2px;font-variant-numeric:tabular-nums}
+.moment-action.liked .like-count,.content-action.liked .like-count{color:var(--accent)}
 .moment-action:hover,.content-action:hover,
 .moment-action.liked,.content-action.liked{
   color:var(--accent);

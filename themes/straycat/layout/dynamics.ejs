@@ -67,7 +67,7 @@
       <article class="moment" id="moment-<%= i %>" data-tag="<%= tag %>" onclick="openMoment(<%= i %>)">
         <div class="moment-head">
           <div class="moment-author-wrap">
-            <img class="moment-avatar" src="/images/avatar.jpg" alt="<%= authorDisplayName %>">
+            <img class="moment-avatar" src="/images/avatar.jpg" alt="<%= authorDisplayName %>" loading="lazy" decoding="async">
             <span class="moment-author"><%= authorDisplayName %></span>
           </div>
           <span class="moment-tag" data-tag="<%= tag %>"><%= tagLabels[tag] || '随笔' %></span>
@@ -75,11 +75,11 @@
         <% if(d.title){ %><div class="moment-title-line"><%= d.title %></div><% } %>
         <% if(d.text){ %><div class="moment-content moment-preview <%= needsMore?'is-clamped':'' %>"><%= d.text %></div><% } %>
         <% if(needsMore){ %><button class="moment-more" onclick="event.stopPropagation();openMoment(<%= i %>)">展开全文 →</button><% } %>
-        <% if(ims.length){ %><div class="moment-image-grid layout-<%= layout %>"><% ims.slice(0,layout).forEach(function(src){ %><img src="<%= src %>" alt="" loading="lazy"><% }); if(ims.length>layout){ %><span class="moment-image-more">＋<%= ims.length-layout %></span><% } %></div><% } %>
+        <% if(ims.length){ %><div class="moment-image-grid layout-<%= layout %>"><% ims.slice(0,layout).forEach(function(src){ %><img src="<%= src %>" alt="" loading="lazy" decoding="async"><% }); if(ims.length>layout){ %><span class="moment-image-more">＋<%= ims.length-layout %></span><% } %></div><% } %>
         <div class="moment-foot">
           <time class="moment-date"><%= d.date||'' %></time>
           <div class="moment-actions">
-            <button class="moment-action like-action" data-like="<%= i %>" onclick="event.stopPropagation();toggleLike(<%= i %>,this)"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 8.55a5.5 5.5 0 0 0-8.84-1.27 5.5 5.5 0 0 0-8.84 1.27C1.44 12.33 5.5 16 12 20.5c6.5-4.5 10.56-8.17 8.84-11.95Z"/></svg><span>点赞</span></button>
+            <button class="moment-action like-action" data-like-btn data-like-kind="moment" data-like-index="<%= i %>" data-like="<%= i %>" onclick="event.stopPropagation();toggleLike(<%= i %>,this)"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 8.55a5.5 5.5 0 0 0-8.84-1.27 5.5 5.5 0 0 0-8.84 1.27C1.44 12.33 5.5 16 12 20.5c6.5-4.5 10.56-8.17 8.84-11.95Z"/></svg><span class="like-label">点赞</span><em class="like-count" hidden></em></button>
             <button class="moment-action" onclick="event.stopPropagation();openComment(<%= i %>)"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 3v-6.15A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01"/></svg><span>评论</span></button>
             <button class="moment-action" onclick="event.stopPropagation();openShare('dynamic',<%= i %>,location.origin+'<%= url_for('/dynamics/') %>#moment-<%= i %>','动态 · <%= (d.date||'') %>','<%= d.date||'' %>',<%= JSON.stringify(d.text||'') %>,<%= JSON.stringify(ims[0]||'') %>)"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a7 7 0 0 0-12-2"/><path d="M6 6V2m0 4h4"/><path d="M6 16a7 7 0 0 0 12 2"/><path d="M18 18v4m0-4h-4"/></svg><span>转发</span></button>
           </div>

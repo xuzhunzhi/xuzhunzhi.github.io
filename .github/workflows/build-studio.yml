@@ -11,6 +11,8 @@ on:
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -136,3 +138,15 @@ jobs:
           name: straycat-studio-android-apk
           path: dist-apk/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="studio-v1.0.${{ github.run_number }}"
+          TITLE="Straycat Studio v1.0.${{ github.run_number }}"
+          APK_FILE=$(ls dist-apk/*.apk | head -n 1)
+          gh release create "$TAG" "$APK_FILE" \
+            --title "$TITLE" \
+            --notes "Automated Android signed build from commit \`${{ github.sha }}\`." \
+            --latest

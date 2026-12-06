@@ -17,7 +17,7 @@
 %>
   <article class="watching-card <%= archived ? 'is-archived' : '' %>">
     <a class="watching-cover-link" href="<%= w.pageUrl||'#' %>" target="_blank" rel="noopener" aria-label="在萌娘百科查看 <%= w.title %>">
-      <% if(w.cover){ %><span class="watching-cover-backdrop" aria-hidden="true" style="background-image:url('<%= w.cover %>')"></span><img class="watching-cover" src="<%= w.cover %>" alt="<%= w.title %>" loading="lazy"><% } else { %><div class="watching-cover watching-cover-empty"><span>♪</span></div><% } %>
+      <% if(w.cover){ %><span class="watching-cover-backdrop" aria-hidden="true" style="background-image:url('<%= w.cover %>')"></span><img class="watching-cover" src="<%= w.cover %>" alt="<%= w.title %>" loading="lazy" decoding="async"><% } else { %><div class="watching-cover watching-cover-empty"><span>♪</span></div><% } %>
     </a>
     <button class="watching-body" onclick="openAnime(<%= i %>)">
       <span class="watching-title"><span class="watching-title-text"><%= w.title %></span></span>
@@ -46,7 +46,7 @@
       <a class="watching-cover-link anime-collection-cover-link" href="<%= first.pageUrl||'#' %>" target="_blank" rel="noopener" aria-label="在萌娘百科查看合集中的作品">
         <% if(first.cover){ %><span class="watching-cover-backdrop" aria-hidden="true" style="background-image:url('<%= first.cover %>')"></span><% } %>
         <% var stackCovers=[], seenCovers={}; group.items.forEach(function(entry){ var c=String(entry.cover||''); if(c && !seenCovers[c]){ seenCovers[c]=1; stackCovers.push(entry); } }); if(stackCovers.length<3){ group.items.forEach(function(entry){ if(stackCovers.length<3 && stackCovers.indexOf(entry)<0) stackCovers.push(entry); }); } stackCovers=stackCovers.slice(0,3); %>
-        <span class="anime-collection-stack"><% stackCovers.forEach(function(entry,si){ %><span class="anime-collection-stack-cover stack-<%= si %>"><% if(entry.cover){ %><img src="<%= entry.cover %>" alt="" loading="lazy"><% } else { %><span class="watching-cover-empty"><span>♪</span></span><% } %></span><% }); %></span>
+        <span class="anime-collection-stack"><% stackCovers.forEach(function(entry,si){ %><span class="anime-collection-stack-cover stack-<%= si %>"><% if(entry.cover){ %><img src="<%= entry.cover %>" alt="" loading="lazy" decoding="async"><% } else { %><span class="watching-cover-empty"><span>♪</span></span><% } %></span><% }); %></span>
       </a>
       <button class="watching-body anime-collection-body" onclick="toggleAnimeSeries('<%= seriesId %>',this)">
         <span class="watching-title"><span class="watching-title-text"><%= group.name %></span></span>

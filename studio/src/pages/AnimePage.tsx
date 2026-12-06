@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
-import { compressImageFile, resolveBlogAssetUrl } from "../lib/image";
+import { compressImageAsWebp, replaceImageExt, resolveBlogAssetUrl } from "../lib/image";
 import { moegirlFetch, openExternalUrl, type MoegirlResult } from "../lib/tauri";
 import { nowDateTimeStr } from "../lib/time";
 import type { AnimeFormat, AnimeItem, AnimeStatus } from "../types/blog";
@@ -129,12 +129,12 @@ export function AnimePage() {
   };
 
   const handleUploadCover = async (file: File) => {
-    const safeName = file.name.replace(/[\\/:*?"<>|\s]+/g, "_");
-    const dataUrl = await compressImageFile(file, 900);
+    const { dataUrl, ext } = await compressImageAsWebp(file, 900, 0.84);
+    const safeName = replaceImageExt(file.name, ext);
     const pubPath = `/images/watching/${safeName}`;
     stageFile(`source${pubPath}`, dataUrl, `上传番剧封面 ${safeName}`, "binary");
     setForm((prev) => ({ ...prev, cover: pubPath }));
-    showToast("封面已压缩并预览");
+    showToast("封面已压缩为 WebP 并预览");
   };
 
   const handleFetchMoegirl = async () => {

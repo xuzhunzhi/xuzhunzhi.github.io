@@ -14,6 +14,7 @@ pub fn run() {
             github::github_pull_blog,
             github::github_push_atomic,
             github::github_latest_deploy,
+            github::github_latest_release,
             moegirl::moegirl_fetch,
         ])
         .run(tauri::generate_context!())

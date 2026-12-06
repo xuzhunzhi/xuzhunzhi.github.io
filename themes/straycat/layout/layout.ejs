@@ -37,7 +37,7 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-400-italic.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/dm-mono-latin-400-normal.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/zcool-xiaowei-brand.woff2" crossorigin>
-  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=63">
+  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=64">
 </head>
 <body>
   <div class="pjax-bar" id="pjaxBar" aria-hidden="true"></div>
@@ -322,18 +322,133 @@
       var img=document.getElementById('mmImg'), ims=momentImageList(m);
       if(ims.length===1){ img.src=ims[0]; img.style.display='block'; } else { img.style.display='none'; }
       var old=document.getElementById('mmGallery'); if(old) old.remove();
-      if(ims.length>1){ var g=document.createElement('div');g.id='mmGallery';g.className='moment-modal-gallery';g.innerHTML=ims.map(function(src){return '<img src="'+escHtml(src)+'" alt="">';}).join('');document.querySelector('.moment-modal-inner').appendChild(g); }
+      if(ims.length>1){ var g=document.createElement('div');g.id='mmGallery';g.className='moment-modal-gallery';g.innerHTML=ims.map(function(src){return '<img src="'+escHtml(src)+'" alt="" loading="lazy" decoding="async">';}).join('');document.querySelector('.moment-modal-inner').appendChild(g); }
       var mc=document.getElementById('mmComments');if(mc){mc.classList.remove('show');mc.hidden=true;mc.innerHTML='<div class="moment-comments-title">评论 / Comments</div>';delete mc.dataset.mounted;}
-      var acts=document.getElementById('mmActions');if(acts)acts.innerHTML='<button class="content-action" onclick="toggleLike('+i+',this)">'+actionIcon('like')+'<span>点赞</span></button><button class="content-action" onclick="openComment('+i+')">'+actionIcon('comment')+'<span>评论</span></button><button class="content-action" onclick="shareMoment('+i+')">'+actionIcon('share')+'<span>转发</span></button>';
+      var acts=document.getElementById('mmActions');
+      if(acts){
+        acts.innerHTML='<button class="content-action" data-like-btn data-like-kind="moment" data-like-index="'+i+'" onclick="toggleLike('+i+',this)">'+actionIcon('like')+'<span class="like-label">点赞</span><em class="like-count" hidden></em></button><button class="content-action" onclick="openComment('+i+')">'+actionIcon('comment')+'<span>评论</span></button><button class="content-action" onclick="shareMoment('+i+')">'+actionIcon('share')+'<span>转发</span></button>';
+        hydrateLikes(acts);
+      }
       document.getElementById('momentModal').classList.add('show'); lockBody();
     }
     function closeMoment(){ closeModal(document.getElementById('momentModal')); }
-    function toggleLike(i,btn){ var key='moment-like-'+i,liked=localStorage.getItem(key)==='1'; liked=!liked; try{localStorage.setItem(key,liked?'1':'0');}catch(e){} btn.classList.toggle('liked',liked); btn.innerHTML=actionIcon('like')+'<span>点赞</span>'; }
-    function mountMomentComments(i,host){ if(!host||host.dataset.mounted==='1') return; host.dataset.mounted='1'; var m=MOMENTS[i]||{},script=document.createElement('script');script.src='https://utteranc.es/client.js';script.async=true;script.setAttribute('repo','xuzhunzhi/xuzhunzhi.github.io');script.setAttribute('issue-term','dynamic-'+i+'-'+String(m.date||'').replace(/[^0-9A-Za-z-]+/g,'-'));script.setAttribute('label','动态评论');script.setAttribute('theme','github-dark');script.setAttribute('crossorigin','anonymous');host.appendChild(script); }
+    var LIKE_NS='xuzhunzhi-shelter-likes', LIKE_API='https://abacus.jasoncameron.dev', LIKE_CACHE={};
+    function fnvHash(str){ var h=2166136261; for(var k=0;k<str.length;k++){ h^=str.charCodeAt(k); h=Math.imul(h,16777619); } return (h>>>0).toString(16).padStart(8,'0'); }
+    function postLikeKey(){ var p=location.pathname.replace(/\/+$/,'')||'/'; return 'post-'+fnvHash(p); }
+    function momentStableKey(i){ var m=MOMENTS[i]||{}; var sig=String(m.date||'')+'|'+String(m.title||'')+'|'+String(m.text||'').slice(0,32); return 'dyn-'+fnvHash(sig||('idx-'+i)); }
+    function likeStorageKey(k){ return 'straycat-liked-v2:'+k; }
+    function isLikedLocal(k){ try{ return localStorage.getItem(likeStorageKey(k))==='1'; }catch(e){ return false; } }
+    function setLikedLocal(k,v){ try{ if(v) localStorage.setItem(likeStorageKey(k),'1'); else localStorage.removeItem(likeStorageKey(k)); }catch(e){} }
+    function paintLikeBtn(btn,k,count){
+      if(!btn) return;
+      var liked=isLikedLocal(k);
+      btn.classList.toggle('liked',liked);
+      btn.setAttribute('aria-pressed',liked?'true':'false');
+      var lbl=btn.querySelector('.like-label');
+      if(lbl) lbl.textContent=liked?'已赞':'点赞';
+      var cnt=btn.querySelector('.like-count');
+      if(cnt){
+        if(typeof count==='number'&&count>0){ cnt.textContent=String(count); cnt.hidden=false; }
+        else { cnt.textContent=''; cnt.hidden=true; }
+      }
+    }
+    function syncLikeKeyUI(k,count){
+      if(typeof count==='number') LIKE_CACHE[k]=count;
+      var val=LIKE_CACHE[k];
+      document.querySelectorAll('[data-like-key="'+k+'"]').forEach(function(b){ paintLikeBtn(b,k,val); });
+    }
+    function fetchLikeCount(k){
+      if(typeof LIKE_CACHE[k]==='number'){ syncLikeKeyUI(k,LIKE_CACHE[k]); return Promise.resolve(LIKE_CACHE[k]); }
+      return fetch(LIKE_API+'/get/'+LIKE_NS+'/'+encodeURIComponent(k))
+        .then(function(r){ return r.ok?r.json():{value:0}; })
+        .then(function(d){ var v=typeof d.value==='number'?d.value:0; syncLikeKeyUI(k,v); return v; })
+        .catch(function(){ return null; });
+    }
+    function hitLikeKey(k){
+      if(isLikedLocal(k)){ syncLikeKeyUI(k,LIKE_CACHE[k]); return; }
+      setLikedLocal(k,true);
+      var optimistic=(typeof LIKE_CACHE[k]==='number'?LIKE_CACHE[k]:0)+1;
+      syncLikeKeyUI(k,optimistic);
+      fetch(LIKE_API+'/hit/'+LIKE_NS+'/'+encodeURIComponent(k))
+        .then(function(r){ return r.ok?r.json():null; })
+        .then(function(d){ if(d&&typeof d.value==='number') syncLikeKeyUI(k,d.value); })
+        .catch(function(){});
+    }
+    function hydrateLikes(scope){
+      var root=scope||document;
+      var btns=Array.prototype.slice.call(root.querySelectorAll('[data-like-btn]'));
+      if(!btns.length) return;
+      var keys=[];
+      btns.forEach(function(btn){
+        var kind=btn.getAttribute('data-like-kind');
+        var k=kind==='post'?postLikeKey():momentStableKey(Number(btn.getAttribute('data-like-index')));
+        btn.setAttribute('data-like-key',k);
+        paintLikeBtn(btn,k,LIKE_CACHE[k]);
+        if(keys.indexOf(k)===-1) keys.push(k);
+      });
+      if(keys.length<=4||typeof IntersectionObserver!=='function'){
+        keys.forEach(fetchLikeCount);
+      } else {
+        var io=new IntersectionObserver(function(entries){
+          entries.forEach(function(ent){
+            if(!ent.isIntersecting) return;
+            io.unobserve(ent.target);
+            var k=ent.target.getAttribute('data-like-key');
+            if(k) fetchLikeCount(k);
+          });
+        },{rootMargin:'240px 0px'});
+        btns.forEach(function(b){ io.observe(b); });
+      }
+    }
+    window.hydrateLikes=hydrateLikes;
+    function toggleLike(i,btn){
+      var k=momentStableKey(i);
+      if(btn) btn.setAttribute('data-like-key',k);
+      hitLikeKey(k);
+    }
+    function mountGiscus(host,mapping,term){
+      if(!host||host.dataset.mounted==='1') return;
+      host.dataset.mounted='1';
+      host.innerHTML='';
+      var themeUrl=(location.protocol==='https:'&&location.hostname==='xuzhunzhi.github.io')
+        ?'https://xuzhunzhi.github.io/css/giscus-straycat.css'
+        :'noborder_dark';
+      var script=document.createElement('script');
+      script.src='https://giscus.app/client.js';
+      script.async=true;
+      script.setAttribute('data-repo','xuzhunzhi/xuzhunzhi.github.io');
+      script.setAttribute('data-repo-id','R_kgDOUDfEfQ');
+      script.setAttribute('data-category','General');
+      script.setAttribute('data-category-id','DIC_kwDOUDfEfc4DMz8F');
+      script.setAttribute('data-mapping',mapping||'pathname');
+      if(term) script.setAttribute('data-term',term);
+      script.setAttribute('data-strict','0');
+      script.setAttribute('data-reactions-enabled','1');
+      script.setAttribute('data-emit-metadata','0');
+      script.setAttribute('data-input-position','top');
+      script.setAttribute('data-theme',themeUrl);
+      script.setAttribute('data-lang','zh-CN');
+      script.setAttribute('data-loading','lazy');
+      script.setAttribute('crossorigin','anonymous');
+      host.appendChild(script);
+    }
+    window.mountGiscus=mountGiscus;
+    function mountMomentComments(i,host){
+      if(!host||host.dataset.mounted==='1') return;
+      var body=host.querySelector('.moment-giscus-body');
+      if(!body){ body=document.createElement('div'); body.className='moment-giscus-body'; host.appendChild(body); }
+      host.dataset.mounted='1';
+      mountGiscus(body,'specific','dynamic-'+momentStableKey(i));
+    }
     function openComment(i){ var modal=document.getElementById('momentModal'),host=modal&&modal.classList.contains('show')?document.getElementById('mmComments'):document.getElementById('moment-comments-'+i); if(!host) return; var open=host.classList.contains('show');host.classList.toggle('show',!open);host.hidden=open;if(!open){mountMomentComments(i,host);setTimeout(function(){host.scrollIntoView({behavior:'smooth',block:'nearest'});},40);} }
     function shareMoment(i){var m=MOMENTS[i]||{},ims=momentImageList(m);openShare('dynamic',i,location.origin+'<%= url_for('/dynamics/') %>#moment-'+i,'动态 · '+(m.date||''),m.date||'',m.text||'',ims[0]||'');}
-    function togglePostLike(btn){var key='post-like-'+location.pathname,liked=localStorage.getItem(key)==='1';liked=!liked;try{localStorage.setItem(key,liked?'1':'0');}catch(e){}btn.classList.toggle('liked',liked);btn.innerHTML=actionIcon('like')+'<span>点赞</span>';}
+    function togglePostLike(btn){
+      var k=postLikeKey();
+      if(btn) btn.setAttribute('data-like-key',k);
+      hitLikeKey(k);
+    }
     function openPostComment(){var el=document.querySelector('.comments');if(!el)return;el.classList.add('comments-focus');el.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(function(){el.classList.remove('comments-focus');},1200);}
+    if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',function(){ hydrateLikes(document); }); } else { hydrateLikes(document); }
     function switchView(btn, name){
       var root = btn.closest('.ptoggle'); if(!root) return;
       var next = root.querySelector('#view-'+name), current = Array.prototype.slice.call(root.querySelectorAll('.view-panel')).find(function(panel){ return getComputedStyle(panel).display !== 'none'; });
@@ -518,6 +633,7 @@
           var parsed = new URL(url, location.origin);
           syncActiveNav(parsed.pathname);
           runMainScripts(main);
+          if(typeof window.hydrateLikes==='function') window.hydrateLikes(main);
           staggerReveal(main);
           if(parsed.hash && parsed.hash.length > 1){
             var target = document.getElementById(decodeURIComponent(parsed.hash.slice(1)));

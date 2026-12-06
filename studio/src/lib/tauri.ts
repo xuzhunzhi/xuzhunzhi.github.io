@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { VaultConfig } from "../types/blog";
 
@@ -38,6 +39,17 @@ export interface DeployRunStatus {
   head_sha: string;
 }
 
+export interface StudioReleaseInfo {
+  tag_name: string;
+  name: string;
+  html_url: string;
+  published_at: string;
+  apk_url: string | null;
+  apk_name: string | null;
+  msi_url: string | null;
+  msi_name: string | null;
+}
+
 export interface MoegirlResult {
   found: boolean;
   title: string;
@@ -66,6 +78,17 @@ export const githubPushAtomic = (
 
 export const githubLatestDeploy = (config: VaultConfig) =>
   invoke<DeployRunStatus | null>("github_latest_deploy", { config });
+
+export const githubLatestRelease = (config: VaultConfig) =>
+  invoke<StudioReleaseInfo | null>("github_latest_release", { config });
+
+export async function getStudioVersion(): Promise<string> {
+  try {
+    return await getVersion();
+  } catch {
+    return "1.0.6";
+  }
+}
 
 export const moegirlFetch = (query: string) =>
   invoke<MoegirlResult>("moegirl_fetch", { query });

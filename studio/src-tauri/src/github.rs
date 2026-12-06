@@ -441,3 +441,65 @@ pub async fn github_latest_deploy(config: VaultConfig) -> Result<Option<DeployRu
         head_sha: run["head_sha"].as_str().unwrap_or_default().to_string(),
     }))
 }
+
+#[derive(Debug, Serialize)]
+pub struct StudioReleaseInfo {
+    pub tag_name: String,
+    pub name: String,
+    pub html_url: String,
+    pub published_at: String,
+    pub apk_url: Option<String>,
+    pub apk_name: Option<String>,
+    pub msi_url: Option<String>,
+    pub msi_name: Option<String>,
+}
+
+#[tauri::command]
+pub async fn github_latest_release(config: VaultConfig) -> Result<Option<StudioReleaseInfo>, String> {
+    let client = build_client(&config.token)?;
+    let url = format!(
+        "https://api.github.com/repos/{}/{}/releases/latest",
+        config.owner, config.repo
+    );
+    let res = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("检查更新失败: {}", format_reqwest_err(&e)))?;
+    if res.status().as_u16() == 404 {
+        return Ok(None);
+    }
+    if !res.status().is_success() {
+        let code = res.status();
+        let err_txt = res.text().await.unwrap_or_default();
+        return Err(format!("检查更新返回 ({code}): {err_txt}"));
+    }
+    let val: Value = res.json().await.map_err(|e| e.to_string())?;
+    let mut apk_url = None;
+    let mut apk_name = None;
+    let mut msi_url = None;
+    let mut msi_name = None;
+    if let Some(assets) = val["assets"].as_array() {
+        for a in assets {
+            let name = a["name"].as_str().unwrap_or_default();
+            let dl = a["browser_download_url"].as_str().unwrap_or_default();
+            if name.ends_with(".apk") && apk_url.is_none() {
+                apk_name = Some(name.to_string());
+                apk_url = Some(dl.to_string());
+            } else if name.ends_with(".msi") && msi_url.is_none() {
+                msi_name = Some(name.to_string());
+                msi_url = Some(dl.to_string());
+            }
+        }
+    }
+    Ok(Some(StudioReleaseInfo {
+        tag_name: val["tag_name"].as_str().unwrap_or_default().to_string(),
+        name: val["name"].as_str().unwrap_or_default().to_string(),
+        html_url: val["html_url"].as_str().unwrap_or_default().to_string(),
+        published_at: val["published_at"].as_str().unwrap_or_default().to_string(),
+        apk_url,
+        apk_name,
+        msi_url,
+        msi_name,
+    }))
+}

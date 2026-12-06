@@ -268,6 +268,14 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
   min-height: 440px; outline: none; padding: 18px 0 60px;
   font-size: 15px; line-height: 1.9; color: var(--text-b);
 }
+.post-drop-zone {
+  border-radius: 3px;
+  transition: box-shadow 0.18s ease, background 0.18s ease;
+}
+.post-drop-zone.is-dragover {
+  background: rgba(212, 162, 78, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(212, 162, 78, 0.55);
+}
 .wysiwyg-surface h1 { font-family: var(--font-serif); font-size: 28px; font-weight: 400; color: var(--text-p); margin: 22px 0 10px; }
 .wysiwyg-surface h2 { font-family: var(--font-serif); font-size: 22px; font-weight: 400; color: var(--accent-bright); margin: 20px 0 8px; }
 .wysiwyg-surface h3 { font-size: 17px; font-weight: 600; color: var(--text-p); margin: 16px 0 6px; }

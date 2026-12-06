@@ -26,7 +26,7 @@
     <% }); %>
     <p style="margin-top:32px;font-style:italic;color:var(--text-m)">"流浪猫不需要和家猫走一样的路。"</p>
     <div class="about-emblem">
-      <img src="<%= url_for('/images/site-icon.png') %>" alt="流浪猫的避难所 · 孤灯夜雨" loading="lazy" onclick="if(typeof openLightbox==='function')openLightbox(this.src)">
+      <img src="<%= url_for('/images/site-icon.png') %>" alt="流浪猫的避难所 · 孤灯夜雨" loading="lazy" decoding="async" onclick="if(typeof openLightbox==='function')openLightbox(this.src)">
     </div>
   </div>
   <div class="about-side">

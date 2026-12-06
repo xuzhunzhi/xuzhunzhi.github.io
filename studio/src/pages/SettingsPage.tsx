@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
+import { getStudioVersion, githubLatestRelease, openExternalUrl, type StudioReleaseInfo } from "../lib/tauri";
 import type { FriendItem, MusicTrack, SiteMeta } from "../types/blog";
+
+function parseVerTuple(v: string): [number, number, number] {
+  const m = String(v || "").match(/(\d+)\.(\d+)\.(\d+)/);
+  if (!m) return [0, 0, 0];
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+function isRemoteNewer(remoteTag: string, currentVer: string): boolean {
+  const r = parseVerTuple(remoteTag);
+  const c = parseVerTuple(currentVer);
+  for (let i = 0; i < 3; i++) {
+    if (r[i] > c[i]) return true;
+    if (r[i] < c[i]) return false;
+  }
+  return false;
+}
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -12,10 +29,39 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 export function SettingsPage() {
-  const { blog, setBlog, stageFile, confirm, showToast } = useStudio();
+  const { blog, setBlog, vault, stageFile, confirm, showToast } = useStudio();
   const [site, setSite] = useState<SiteMeta>(blog.site);
   const [friends, setFriends] = useState<FriendItem[]>(blog.friends);
   const [music, setMusic] = useState<MusicTrack[]>(blog.music);
+  const [appVer, setAppVer] = useState<string>("1.0.6");
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [latestRel, setLatestRel] = useState<StudioReleaseInfo | null>(null);
+  const [updateMsg, setUpdateMsg] = useState<string>("");
+
+  useEffect(() => {
+    getStudioVersion().then(setAppVer);
+  }, []);
+
+  const handleCheckUpdate = async () => {
+    if (!vault) return;
+    setCheckingUpdate(true);
+    setUpdateMsg("");
+    try {
+      const rel = await githubLatestRelease(vault);
+      setLatestRel(rel);
+      if (!rel) {
+        setUpdateMsg("仓库暂无已发布的 Studio Release");
+      } else if (isRemoteNewer(rel.tag_name, appVer)) {
+        setUpdateMsg(`发现新版本 ${rel.tag_name.replace(/^studio-/, "")}`);
+      } else {
+        setUpdateMsg(`当前已是最新版本（${rel.tag_name.replace(/^studio-/, "")}）`);
+      }
+    } catch (e) {
+      showToast(String(e), true);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     setSite(blog.site);
@@ -411,6 +457,82 @@ export function SettingsPage() {
             ))}
           </div>
         )}
+      </section>
+
+      {/* 05 · 应用版本与更新 */}
+      <section className="settings-sec">
+        <div className="settings-sec-hd" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+            <span className="settings-sec-eyebrow">05 · STUDIO UPDATES</span>
+            <span className="settings-sec-title">应用版本与更新</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ padding: "5px 12px", fontSize: 12 }}
+            disabled={checkingUpdate}
+            onClick={handleCheckUpdate}
+          >
+            {checkingUpdate ? "检查中…" : "检查更新"}
+          </button>
+        </div>
+
+        <div className="settings-sheet">
+          <div className="settings-row" style={{ alignItems: "center" }}>
+            <span className="settings-k">当前版本</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--text-p)" }}>
+                v{appVer}
+              </span>
+              {updateMsg && (
+                <span
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 12,
+                    color: latestRel && isRemoteNewer(latestRel.tag_name, appVer) ? "var(--accent)" : "var(--text-m)",
+                  }}
+                >
+                  {updateMsg}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {latestRel && (
+            <div className="settings-row" style={{ alignItems: "center" }}>
+              <span className="settings-k">最新 Release</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                {latestRel.apk_url && (
+                  <button
+                    type="button"
+                    className="btn btn-pub"
+                    style={{ padding: "5px 12px", fontSize: 12 }}
+                    onClick={() => openExternalUrl(latestRel.apk_url!)}
+                  >
+                    下载 Android APK ↗
+                  </button>
+                )}
+                {latestRel.msi_url && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ padding: "5px 12px", fontSize: 12 }}
+                    onClick={() => openExternalUrl(latestRel.msi_url!)}
+                  >
+                    下载 Windows MSI ↗
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-text"
+                  onClick={() => openExternalUrl(latestRel.html_url)}
+                >
+                  查看 Release 详情 ↗
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
       {isDirty && (

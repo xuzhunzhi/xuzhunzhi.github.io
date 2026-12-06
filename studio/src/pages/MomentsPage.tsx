@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
-import { compressImageFile, resolveBlogAssetUrl } from "../lib/image";
+import { compressImageAsWebp, replaceImageExt, resolveBlogAssetUrl } from "../lib/image";
 import { nowMinuteStr } from "../lib/time";
 import type { DynamicItem, DynamicTag } from "../types/blog";
 
@@ -82,15 +82,14 @@ export function MomentsPage() {
     if (!files.length) return;
     const added: string[] = [];
     for (const f of files) {
-      const ext = f.name && f.name.includes(".") ? "" : ".jpg";
-      const safeName = (f.name || `moment_${Date.now()}${ext}`).replace(/[\\/:*?"<>|\s]+/g, "_");
-      const dataUrl = await compressImageFile(f, 1400);
+      const { dataUrl, ext } = await compressImageAsWebp(f, 1600, 0.84);
+      const safeName = replaceImageExt(f.name || `moment_${Date.now()}`, ext);
       const pubPath = `/images/dynamics/${safeName}`;
       stageFile(`source${pubPath}`, dataUrl, `动态配图 ${safeName}`, "binary");
       added.push(pubPath);
     }
     setImages((prev) => [...prev, ...added]);
-    showToast(`已添加 ${files.length} 张配图`);
+    showToast(`已压缩为 WebP 并添加 ${files.length} 张配图`);
   };
 
   const handlePublish = () => {

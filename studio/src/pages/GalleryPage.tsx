@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useStudio } from "../store/useStudioStore";
-import { compressImageFile, parseExifFromArrayBuffer, resolveBlogAssetUrl } from "../lib/image";
+import { compressImageAsWebp, parseExifFromArrayBuffer, replaceImageExt, resolveBlogAssetUrl } from "../lib/image";
 import { todayDateStr } from "../lib/time";
 import type { GalleryAlbum } from "../types/blog";
 
@@ -64,8 +64,8 @@ export function GalleryPage() {
         exif.DateTimeOriginal && /^\d{4}:\d{2}:\d{2}/.test(exif.DateTimeOriginal)
           ? exif.DateTimeOriginal.slice(0, 10).replace(/:/g, "-")
           : todayDateStr();
-      const safeName = f.name.replace(/[\\/:*?"<>|\s]+/g, "_");
-      const dataUrl = await compressImageFile(f, 1600);
+      const { dataUrl, ext } = await compressImageAsWebp(f, 1800, 0.84);
+      const safeName = replaceImageExt(f.name, ext);
       const pubPath = `/images/${folder}/${safeName}`;
       stageFile(`source${pubPath}`, dataUrl, `上传相册照片 ${safeName}`, "binary");
       newPhotos.unshift({

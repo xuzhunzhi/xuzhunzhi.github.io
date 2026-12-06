@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
 import { CustomSelect } from "../components/CustomSelect";
 import { htmlToMarkdown, markdownToHtml, serializePostMarkdown } from "../lib/markdown";
-import { compressImageFile, resolveBlogAssetUrl } from "../lib/image";
+import { compressImageAsWebp, replaceImageExt, resolveBlogAssetUrl } from "../lib/image";
 import { nowDateTimeStr } from "../lib/time";
 import type { CollectionItem, PostItem } from "../types/blog";
 
@@ -25,7 +25,10 @@ export function PostsPage() {
   const [fileName, setFileName] = useState("");
   const [markdown, setMarkdown] = useState("");
   const [draftTick, setDraftTick] = useState(0);
+  const [isDragOver, setIsDragOver] = useState(false);
   const wysiwygRef = useRef<HTMLDivElement>(null);
+  const sourceTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const postImgInputRef = useRef<HTMLInputElement>(null);
 
   const filteredPosts = blog.posts.filter((p) => {
     const okColl = collFilter === "all" || (p.categories || "") === collFilter;
@@ -191,25 +194,68 @@ export function PostsPage() {
     showToast(`已将删除《${activePost.title}》加入待推送队列`);
   };
 
+  const insertPostImages = async (files: File[]) => {
+    const imgFiles = files.filter((f) => f.type.startsWith("image/"));
+    if (!imgFiles.length) return;
+    const insertedMd: string[] = [];
+    const insertedHtml: string[] = [];
+    for (let i = 0; i < imgFiles.length; i++) {
+      const f = imgFiles[i];
+      const { dataUrl, ext } = await compressImageAsWebp(f, 1600, 0.84);
+      const baseName = f.name ? f.name.replace(/\.[^.]+$/, "") : `post_${Date.now()}_${i}`;
+      const safeName = replaceImageExt(`${baseName}_${Date.now()}${i ? `_${i}` : ""}`, ext);
+      const pubPath = `/images/posts/${safeName}`;
+      stageFile(`source${pubPath}`, dataUrl, `文章插图 ${safeName}`, "binary");
+      insertedMd.push(`![](${pubPath})`);
+      insertedHtml.push(`<img src="${dataUrl}" data-raw-src="${pubPath}" alt="" />`);
+    }
+    if (sourceMode) {
+      const snippet = `\n${insertedMd.join("\n\n")}\n`;
+      const ta = sourceTextareaRef.current;
+      if (ta && typeof ta.selectionStart === "number") {
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd ?? start;
+        setMarkdown((prev) => prev.slice(0, start) + snippet + prev.slice(end));
+        requestAnimationFrame(() => {
+          ta.focus();
+          const pos = start + snippet.length;
+          ta.setSelectionRange(pos, pos);
+        });
+      } else {
+        setMarkdown((prev) => `${prev}\n${snippet}`);
+      }
+    } else if (wysiwygRef.current) {
+      wysiwygRef.current.focus();
+      document.execCommand("insertHTML", false, insertedHtml.join("<br />"));
+      setDraftTick((n) => n + 1);
+    }
+    showToast(`已压缩为 WebP 并插入 ${imgFiles.length} 张图片`);
+  };
+
   const handlePasteImage = async (e: React.ClipboardEvent) => {
     const items = Array.from(e.clipboardData.items || []);
-    const imgFile = items.find((it) => it.type.startsWith("image/"))?.getAsFile();
-    if (!imgFile) return;
+    const imgFiles = items
+      .filter((it) => it.type.startsWith("image/"))
+      .map((it) => it.getAsFile())
+      .filter((f): f is File => Boolean(f));
+    if (!imgFiles.length) return;
     e.preventDefault();
-    const safeName = `post_${Date.now()}.jpg`;
-    const dataUrl = await compressImageFile(imgFile, 1400);
-    const pubPath = `/images/posts/${safeName}`;
-    stageFile(`source${pubPath}`, dataUrl, `文章贴图 ${safeName}`, "binary");
-    if (sourceMode) {
-      setMarkdown((prev) => `${prev}\n\n![](${pubPath})\n`);
-    } else if (wysiwygRef.current) {
-      document.execCommand(
-        "insertHTML",
-        false,
-        `<img src="${dataUrl}" data-raw-src="${pubPath}" alt="" />`
-      );
+    await insertPostImages(imgFiles);
+  };
+
+  const handleDragOverEditor = (e: React.DragEvent) => {
+    if (Array.from(e.dataTransfer.types || []).includes("Files")) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      if (!isDragOver) setIsDragOver(true);
     }
-    showToast("截图已压缩并插入正文");
+  };
+
+  const handleDropEditor = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length) await insertPostImages(files);
   };
 
   const handleWysiwygKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -333,6 +379,21 @@ export function PostsPage() {
                   {sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · {fileName}
                 </span>
                 <div className="post-editor-toolbar-actions" style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
+                  <input
+                    ref={postImgInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    style={{ display: "none" }}
+                    onChange={async (e) => {
+                      const files = Array.from(e.target.files || []);
+                      e.target.value = "";
+                      if (files.length) await insertPostImages(files);
+                    }}
+                  />
+                  <button type="button" className="btn-text" onClick={() => postImgInputRef.current?.click()}>
+                    插图
+                  </button>
                   <button type="button" className="btn-text" onClick={toggleSourceMode}>
                     {sourceMode ? "切回所见即所得" : "源码模式 (Ctrl+/)"}
                   </button>
@@ -380,32 +441,40 @@ export function PostsPage() {
                 />
               </div>
 
-              {sourceMode ? (
-                <textarea
-                  value={markdown}
-                  onChange={(e) => setMarkdown(e.target.value)}
-                  onPaste={handlePasteImage}
-                  style={{
-                    minHeight: 460,
-                    background: "transparent",
-                    border: 0,
-                    padding: "14px 0",
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 13.5,
-                    lineHeight: 1.85,
-                  }}
-                />
-              ) : (
-                <div
-                  ref={wysiwygRef}
-                  className="wysiwyg-surface"
-                  contentEditable
-                  suppressContentEditableWarning
-                  onInput={() => setDraftTick((n) => n + 1)}
-                  onKeyDown={handleWysiwygKeyDown}
-                  onPaste={handlePasteImage}
-                />
-              )}
+              <div
+                className={`post-drop-zone ${isDragOver ? "is-dragover" : ""}`}
+                onDragOver={handleDragOverEditor}
+                onDragLeave={() => setIsDragOver(false)}
+                onDrop={handleDropEditor}
+              >
+                {sourceMode ? (
+                  <textarea
+                    ref={sourceTextareaRef}
+                    value={markdown}
+                    onChange={(e) => setMarkdown(e.target.value)}
+                    onPaste={handlePasteImage}
+                    style={{
+                      minHeight: 460,
+                      background: "transparent",
+                      border: 0,
+                      padding: "14px 0",
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 13.5,
+                      lineHeight: 1.85,
+                    }}
+                  />
+                ) : (
+                  <div
+                    ref={wysiwygRef}
+                    className="wysiwyg-surface"
+                    contentEditable
+                    suppressContentEditableWarning
+                    onInput={() => setDraftTick((n) => n + 1)}
+                    onKeyDown={handleWysiwygKeyDown}
+                    onPaste={handlePasteImage}
+                  />
+                )}
+              </div>
             </div>
           )}
         </div>

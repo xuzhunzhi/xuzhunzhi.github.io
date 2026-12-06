@@ -20,7 +20,22 @@ export function resolveBlogAssetUrl(
   return encodeURI(s);
 }
 
-export function compressImageFile(file: File, maxDim = 1400, quality = 0.86): Promise<string> {
+export interface CompressedImage {
+  dataUrl: string;
+  ext: "webp" | "jpg";
+}
+
+export function replaceImageExt(name: string, ext: "webp" | "jpg"): string {
+  const clean = (name || `img_${Date.now()}`).replace(/[\\/:*?"<>|\s]+/g, "_");
+  const base = clean.replace(/\.[^.]+$/, "");
+  return `${base || `img_${Date.now()}`}.${ext}`;
+}
+
+export function compressImageAsWebp(
+  file: File,
+  maxDim = 1600,
+  quality = 0.84
+): Promise<CompressedImage> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("读取图片失败"));
@@ -40,12 +55,22 @@ export function compressImageFile(file: File, maxDim = 1400, quality = 0.86): Pr
         const ctx = canvas.getContext("2d");
         if (!ctx) return reject(new Error("Canvas 初始化失败"));
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
+        const webpUrl = canvas.toDataURL("image/webp", quality);
+        if (webpUrl.startsWith("data:image/webp")) {
+          resolve({ dataUrl: webpUrl, ext: "webp" });
+        } else {
+          resolve({ dataUrl: canvas.toDataURL("image/jpeg", Math.min(0.9, quality + 0.02)), ext: "jpg" });
+        }
       };
       img.src = String(reader.result);
     };
     reader.readAsDataURL(file);
   });
+}
+
+export async function compressImageFile(file: File, maxDim = 1400, quality = 0.86): Promise<string> {
+  const res = await compressImageAsWebp(file, maxDim, quality);
+  return res.dataUrl;
 }
 
 export interface SimpleExif {
