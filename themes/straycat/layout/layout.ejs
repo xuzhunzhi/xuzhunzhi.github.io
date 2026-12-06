@@ -60,6 +60,9 @@
       <script>(function(){var b=document.getElementById('siteBrand');if(!b)return;var C=[[0,'流浪猫的',1,'Shelter'],[0,'许纯之的',1,'Shelter'],[0,'许橙汁的',1,'Shelter'],[0,'小超超的',1,'Shelter'],[1,"Straycat's",0,'避难所'],[1,"XuZhunzhi's",0,'避难所'],[1,"Straycat's",1,'Shelter'],[1,"XuZhunzhi's",1,'Shelter']];var prev=-1;try{prev=parseInt(sessionStorage.getItem('brandIdx'),10);}catch(e){}var idx=Math.floor(Math.random()*C.length);if(idx===prev)idx=(idx+1+Math.floor(Math.random()*(C.length-1)))%C.length;try{sessionStorage.setItem('brandIdx',String(idx));}catch(e){}var p=C[idx];b.innerHTML='<span class="'+(p[0]?'brand-en':'brand-zh')+'">'+p[1]+'</span><span class="'+(p[2]?'brand-en':'brand-zh')+' is-suffix">'+p[3]+'</span>';})();</script>
       <div class="header-mobile-right">
         <% if (pageKicker) { %><span class="header-page-kicker"><%= pageKicker %></span><% } %>
+        <button class="header-search-btn" id="headerSearchBtn" title="站内搜索" aria-label="站内搜索" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
         <% if (theme.music) { %><button class="header-music-btn" id="headerMusicBtn" onclick="togglePlayer()" title="背景音乐" aria-label="背景音乐"><span class="music-note">♪</span></button><% } %>
       </div>
       <nav class="site-nav" aria-label="主导航">
@@ -552,5 +555,6 @@
       });
     })();
   </script>
+  <script src="<%= url_for('/js/search.js') %>" defer></script>
 </body>
 </html>
