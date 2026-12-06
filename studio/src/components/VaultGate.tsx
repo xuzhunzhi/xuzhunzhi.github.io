@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useStudio } from "../store/useStudioStore";
+import shelterEmblem from "../assets/shelter-emblem.jpg";
 
 export function VaultGate() {
   const { connectVault } = useStudio();
@@ -35,28 +36,44 @@ export function VaultGate() {
   return (
     <div className="vault-gate">
       <form className="vault-card" onSubmit={handleSubmit}>
-        <div
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 10.5,
-            letterSpacing: "0.18em",
-            color: "var(--accent)",
-            marginBottom: 8,
-          }}
-        >
-          STRAYCAT STUDIO · OS KEYCHAIN
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 14 }}>
+          <img
+            src={shelterEmblem}
+            alt="Straycat Shelter"
+            style={{
+              width: 52,
+              height: 52,
+              borderRadius: "var(--r-xs)",
+              border: "1px solid rgba(212, 162, 78, 0.35)",
+              objectFit: "cover",
+              flexShrink: 0,
+            }}
+          />
+          <div>
+            <div
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 10.5,
+                letterSpacing: "0.18em",
+                color: "var(--accent)",
+                marginBottom: 4,
+              }}
+            >
+              STRAYCAT STUDIO · OS KEYCHAIN
+            </div>
+            <h1
+              style={{
+                fontFamily: "var(--font-serif)",
+                fontSize: 26,
+                fontWeight: 400,
+                color: "var(--text-p)",
+                margin: 0,
+              }}
+            >
+              连接 GitHub 仓库
+            </h1>
+          </div>
         </div>
-        <h1
-          style={{
-            fontFamily: "var(--font-serif)",
-            fontSize: 28,
-            fontWeight: 400,
-            color: "var(--text-p)",
-            marginBottom: 6,
-          }}
-        >
-          连接 GitHub 仓库
-        </h1>
         <p style={{ fontSize: 12.5, color: "var(--text-m)", marginBottom: 22 }}>
           Token 安全保存于本机凭证区，下次打开自动登录。
         </p>

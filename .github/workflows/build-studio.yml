@@ -44,17 +44,21 @@ jobs:
         working-directory: studio
         run: npm ci --no-audit --no-fund
 
+      - name: Set Android version from CI build number
+        run: |
+          VER_NAME="1.0.${{ github.run_number }}"
+          node -e "const fs=require('fs'); const p='studio/src-tauri/tauri.conf.json'; const c=JSON.parse(fs.readFileSync(p,'utf8')); c.version='$VER_NAME'; fs.writeFileSync(p, JSON.stringify(c, null, 2));"
+          echo "Patched tauri.conf.json version to $VER_NAME"
+
       - name: Initialize Tauri Android project
         working-directory: studio
         run: npx tauri android init
 
-      - name: Set Android version from CI build number
+      - name: Sync A4 Android icons with obsidian adaptive background
         run: |
-          VER_NAME="1.0.${{ github.run_number }}"
-          VER_CODE=$((1000000 + ${{ github.run_number }}))
-          PROPS="studio/src-tauri/gen/android/app/tauri.properties"
-          printf "tauri.android.versionCode=%s\ntauri.android.versionName=%s\n" "$VER_CODE" "$VER_NAME" > "$PROPS"
-          echo "Set Android version: $VER_NAME (versionCode=$VER_CODE)"
+          cp -r studio/src-tauri/icons/android/* studio/src-tauri/gen/android/app/src/main/res/
+          mkdir -p studio/src-tauri/gen/android/app/src/main/res/values
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0A0A08</color>\n</resources>\n' > studio/src-tauri/gen/android/app/src/main/res/values/ic_launcher_background.xml
 
       - name: Configure Android edge-to-edge transparent system bars
         run: |
