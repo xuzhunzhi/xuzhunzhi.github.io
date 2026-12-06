@@ -41,7 +41,7 @@
       <a class="friend-directory-card" href="<%= href || '#' %>" target="_blank" rel="noopener">
         <div class="friend-dir-avatar" aria-hidden="true">
           <% if (avatar) { %>
-            <img src="<%= avatar %>" alt="" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+            <img src="<%= avatar %>" data-origin="<%= origin %>" data-step="0" alt="" loading="lazy" decoding="async" onerror="var s=Number(this.dataset.step||0),o=this.dataset.origin||'';if(o&&s===0){this.dataset.step='1';this.src=o+'/favicon.png';return;}if(o&&s===1){this.dataset.step='2';this.src=o+'/favicon.svg';return;}this.style.display='none';this.nextElementSibling.style.display='flex'">
             <span class="friend-dir-initial" style="display:none"><%= initial %></span>
           <% } else { %>
             <span class="friend-dir-initial"><%= initial %></span>
