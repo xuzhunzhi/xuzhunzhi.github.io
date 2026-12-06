@@ -48,6 +48,14 @@ jobs:
         working-directory: studio
         run: npx tauri android init
 
+      - name: Set Android version from CI build number
+        run: |
+          VER_NAME="1.0.${{ github.run_number }}"
+          VER_CODE=$((1000000 + ${{ github.run_number }}))
+          PROPS="studio/src-tauri/gen/android/app/tauri.properties"
+          printf "tauri.android.versionCode=%s\ntauri.android.versionName=%s\n" "$VER_CODE" "$VER_NAME" > "$PROPS"
+          echo "Set Android version: $VER_NAME (versionCode=$VER_CODE)"
+
       - name: Configure Android edge-to-edge transparent system bars
         run: |
           MAIN_ACT=$(find studio/src-tauri/gen/android/app/src/main/java -name "MainActivity.kt" | head -n 1)
@@ -106,20 +114,21 @@ jobs:
           fi
 
           mkdir -p dist-apk
+          APK_NAME="straycat-studio-v1.0.${{ github.run_number }}-arm64-signed.apk"
           "$BUILD_TOOLS/zipalign" -v -p 4 "$RAW_APK" dist-apk/aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks release.keystore \
             --ks-key-alias "$KS_ALIAS" \
             --ks-pass "pass:$KS_PASS" \
             --key-pass "pass:$KS_PASS" \
-            --out dist-apk/straycat-studio-arm64-signed.apk \
+            --out "dist-apk/$APK_NAME" \
             dist-apk/aligned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose dist-apk/straycat-studio-arm64-signed.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose "dist-apk/$APK_NAME"
           rm -f dist-apk/aligned.apk release.keystore
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: straycat-studio-android-apk
-          path: dist-apk/straycat-studio-arm64-signed.apk
+          path: dist-apk/*.apk
           if-no-files-found: error
