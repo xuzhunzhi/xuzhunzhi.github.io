@@ -25,10 +25,9 @@
       <p><%= paragraph.replace(/\r?\n/g, ' ') %></p>
     <% }); %>
     <p style="margin-top:32px;font-style:italic;color:var(--text-m)">"流浪猫不需要和家猫走一样的路。"</p>
-    <figure class="about-emblem">
+    <div class="about-emblem">
       <img src="<%= url_for('/images/site-icon.png') %>" alt="流浪猫的避难所 · 孤灯夜雨" loading="lazy" onclick="if(typeof openLightbox==='function')openLightbox(this.src)">
-      <figcaption>SHELTER EMBLEM · NIGHT &amp; LANTERN</figcaption>
-    </figure>
+    </div>
   </div>
   <div class="about-side">
     <div class="about-stat"><span class="about-stat-num"><%= aboutProjects %></span><span class="about-stat-label">正在做的项目</span></div>
