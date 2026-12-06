@@ -3,8 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title><%= page.title ? page.title + ' · ' : '' %><%= config.title %></title>
-  <meta name="description" content="<%= page.description || config.description %>">
+  <meta name="theme-color" content="#0a0a08">
+  <%
+    var _baseOrigin = String(config.url || 'https://xuzhunzhi.github.io').replace(/\/+$/, '');
+    var _cleanPath = String(path || '').replace(/^\/+/, '').replace(/index\.html$/, '');
+    var _canonUrl = _baseOrigin + '/' + _cleanPath;
+    var _metaTitle = (page.title ? page.title + ' · ' : '') + config.title;
+    var _metaDesc = page.description || (page.content ? strip_html(page.content).replace(/\s+/g, ' ').trim().slice(0, 150) : '') || config.description || '';
+    var _rawImg = page.cover || '/images/avatar.jpg';
+    var _ogImage = /^https?:\/\//i.test(_rawImg) ? _rawImg : _baseOrigin + '/' + String(_rawImg).replace(/^\/+/, '');
+  %>
+  <title><%= _metaTitle %></title>
+  <meta name="description" content="<%= _metaDesc %>">
+  <link rel="canonical" href="<%= _canonUrl %>">
+  <meta property="og:site_name" content="<%= config.title %>">
+  <meta property="og:type" content="<%= page.layout === 'post' ? 'article' : 'website' %>">
+  <meta property="og:title" content="<%= _metaTitle %>">
+  <meta property="og:description" content="<%= _metaDesc %>">
+  <meta property="og:url" content="<%= _canonUrl %>">
+  <meta property="og:image" content="<%= _ogImage %>">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<%= _metaTitle %>">
+  <meta name="twitter:description" content="<%= _metaDesc %>">
+  <meta name="twitter:image" content="<%= _ogImage %>">
   <link rel="icon" href="/images/avatar.jpg" type="image/jpeg">
   <link rel="apple-touch-icon" href="/images/avatar.jpg">
   <link rel="alternate" type="application/rss+xml" title="<%= config.title %> RSS" href="<%= url_for('/rss.xml') %>">

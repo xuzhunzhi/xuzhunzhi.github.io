@@ -1,0 +1,11 @@
+<section class="not-found-page">
+  <div class="not-found-code">404</div>
+  <div class="not-found-kicker">PAGE NOT FOUND / STRAY PATH</div>
+  <h1 class="not-found-title">这只流浪猫似乎走丢了</h1>
+  <p class="not-found-desc">你访问的页面可能已经改名、搬家，或者从来没有存在过。可以回到避难所首页，或者直接按 <kbd style="padding:1px 5px;border:1px solid var(--border-mid);border-radius:3px;font-family:var(--font-mono);font-size:11px;color:var(--text-p)">Ctrl + K</kbd> 站内搜索。</p>
+  <div class="not-found-actions">
+    <a class="not-found-btn primary" href="<%= url_for('/') %>">← 回到首页</a>
+    <button type="button" class="not-found-btn" onclick="if(window.StraycatSearch&&window.StraycatSearch.open)window.StraycatSearch.open()">站内搜索</button>
+    <a class="not-found-btn" href="<%= url_for('/articles/') %>">看看文章</a>
+  </div>
+</section>
