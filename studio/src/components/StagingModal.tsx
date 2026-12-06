@@ -79,8 +79,11 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
             <div style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, letterSpacing: "0.14em", color: "var(--accent)" }}>
               ATOMIC COMMIT QUEUE
             </div>
-            <h2 style={{ fontFamily: "var(--font-serif)", fontSize: 22, fontWeight: 400, marginTop: 2 }}>
-              待推送更改 ({items.length})
+            <h2 style={{ fontFamily: "var(--font-serif)", fontSize: 22, fontWeight: 400, marginTop: 2, display: "flex", alignItems: "baseline", gap: 8 }}>
+              <span>待推送更改</span>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--text-m)" }}>
+                ({items.length})
+              </span>
             </h2>
           </div>
           <button type="button" className="btn-text" onClick={onClose}>
@@ -106,15 +109,16 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
                   borderBottom: "1px solid var(--border)",
                 }}
               >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                     <span
                       className="tag-badge"
-                      style={
-                        item.kind === "delete"
+                      style={{
+                        flexShrink: 0,
+                        ...(item.kind === "delete"
                           ? { color: "var(--rose)", borderColor: "rgba(214,107,107,0.4)", background: "rgba(214,107,107,0.1)" }
-                          : undefined
-                      }
+                          : {}),
+                      }}
                     >
                       {item.kind === "delete"
                         ? "DEL"
@@ -124,15 +128,41 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
                             : "IMG"
                           : "MOD"}
                     </span>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-p)" }}>
+                    <span
+                      title={item.path}
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontSize: 12,
+                        color: "var(--text-p)",
+                        minWidth: 0,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
                       {item.path}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: "var(--text-m)", marginTop: 3 }}>
+                  <div
+                    title={item.summary}
+                    style={{
+                      fontSize: 12,
+                      color: "var(--text-m)",
+                      marginTop: 3,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {item.summary} · {item.updatedAt}
                   </div>
                 </div>
-                <button type="button" className="btn-text danger" onClick={() => handleUnstage(item.path)}>
+                <button
+                  type="button"
+                  className="btn-text danger"
+                  style={{ flexShrink: 0, whiteSpace: "nowrap" }}
+                  onClick={() => handleUnstage(item.path)}
+                >
                   撤销
                 </button>
               </div>
@@ -141,7 +171,7 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
         </div>
 
         <div style={{ marginBottom: 18 }}>
-          <label className="field-label">Commit Message（Ctrl+Enter 推送）</label>
+          <label className="field-label">Commit Message</label>
           <input
             type="text"
             value={commitMsg}
@@ -155,12 +185,24 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
           />
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <button type="button" className="btn btn-danger" disabled={!items.length || pushing} onClick={handleClear}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <button
+            type="button"
+            className="btn btn-danger"
+            style={{ whiteSpace: "nowrap" }}
+            disabled={!items.length || pushing}
+            onClick={handleClear}
+          >
             清空队列
           </button>
-          <button type="button" className="btn btn-pub" disabled={!items.length || pushing} onClick={handlePush}>
-            {pushing ? "正在原子提交并推送…" : `一键推送 (${items.length})`}
+          <button
+            type="button"
+            className="btn btn-pub"
+            style={{ whiteSpace: "nowrap" }}
+            disabled={!items.length || pushing}
+            onClick={handlePush}
+          >
+            {pushing ? "正在推送…" : `一键推送 (${items.length})`}
           </button>
         </div>
       </div>
