@@ -21,6 +21,55 @@ const NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: "settings", label: "配置" },
 ];
 
+function DockIcon({ tab }: { tab: TabKey }) {
+  switch (tab) {
+    case "overview":
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5.5 9.5V20h13V9.5" />
+        </svg>
+      );
+    case "posts":
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 4h9l4 4v12H6z" />
+          <path d="M15 4v4h4" />
+          <path d="M9 12h6M9 16h4" />
+        </svg>
+      );
+    case "moments":
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 3v-6.15A7.5 7.5 0 1 1 20 11.5Z" />
+          <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" />
+        </svg>
+      );
+    case "anime":
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="m10 9.5 5 2.5-5 2.5z" />
+        </svg>
+      );
+    case "gallery":
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <circle cx="8.5" cy="10" r="1.5" />
+          <path d="m21 15-4.5-4.5L9 18" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+        </svg>
+      );
+  }
+}
+
 function StudioShell() {
   const { vault, booting, syncing, deployStatus, stagedCount, syncFromGitHub, disconnectVault, confirm, toast } = useStudio();
   const [tab, setTab] = useState<TabKey>("overview");
@@ -147,6 +196,23 @@ function StudioShell() {
         {tab === "gallery" && <GalleryPage />}
         {tab === "settings" && <SettingsPage />}
       </main>
+
+      <nav className="mobile-dock" aria-label="移动端导航">
+        {NAV_ITEMS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={`dock-item${tab === item.key ? " is-active" : ""}`}
+            onClick={() => {
+              setTab(item.key);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            <DockIcon tab={item.key} />
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </nav>
 
       <StagingModal open={stagingOpen} onClose={() => setStagingOpen(false)} />
       <ConfirmModal />
