@@ -1,8 +1,10 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
 import { compressImageFile, resolveBlogAssetUrl } from "../lib/image";
 import { nowMinuteStr } from "../lib/time";
 import type { DynamicItem, DynamicTag } from "../types/blog";
+
+const MOMENT_DRAFT_KEY = "straycat_draft_moment_v1";
 
 const TAG_LABELS: Record<DynamicTag, string> = {
   note: "随笔",
@@ -21,6 +23,44 @@ export function MomentsPage() {
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const [filter, setFilter] = useState<"all" | DynamicTag>("all");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const hydratedDraftRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(MOMENT_DRAFT_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && (d.text || d.subject || (Array.isArray(d.images) && d.images.length))) {
+          if (d.tag === "note" || d.tag === "coffee" || d.tag === "teardown") setTag(d.tag);
+          if (typeof d.subject === "string") setSubject(d.subject);
+          if (typeof d.text === "string") setText(d.text);
+          if (typeof d.customDate === "string") setCustomDate(d.customDate);
+          if (Array.isArray(d.images)) setImages(d.images);
+          showToast("已自动恢复上次未发布的动态草稿");
+        }
+      }
+    } catch {
+      // ignore corrupted draft
+    } finally {
+      hydratedDraftRef.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedDraftRef.current || editIdx !== null) return;
+    try {
+      if (!text.trim() && !subject.trim() && images.length === 0) {
+        localStorage.removeItem(MOMENT_DRAFT_KEY);
+      } else {
+        localStorage.setItem(
+          MOMENT_DRAFT_KEY,
+          JSON.stringify({ tag, subject, text, customDate, images })
+        );
+      }
+    } catch {
+      // ignore quota errors
+    }
+  }, [tag, subject, text, customDate, images, editIdx]);
 
   const resetComposer = () => {
     setTag("note");
@@ -30,6 +70,11 @@ export function MomentsPage() {
     setShowDateRow(false);
     setImages([]);
     setEditIdx(null);
+    try {
+      localStorage.removeItem(MOMENT_DRAFT_KEY);
+    } catch {
+      // ignore
+    }
     if (bodyRef.current) bodyRef.current.style.height = "92px";
   };
 

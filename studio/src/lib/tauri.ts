@@ -31,6 +31,13 @@ export interface PushResult {
   files_count: number;
 }
 
+export interface DeployRunStatus {
+  status: string;
+  conclusion: string | null;
+  html_url: string;
+  head_sha: string;
+}
+
 export interface MoegirlResult {
   found: boolean;
   title: string;
@@ -56,6 +63,9 @@ export const githubPushAtomic = (
   message: string,
   changes: Array<{ path: string; kind: string; content: string | null }>
 ) => invoke<PushResult>("github_push_atomic", { config, message, changes });
+
+export const githubLatestDeploy = (config: VaultConfig) =>
+  invoke<DeployRunStatus | null>("github_latest_deploy", { config });
 
 export const moegirlFetch = (query: string) =>
   invoke<MoegirlResult>("moegirl_fetch", { query });

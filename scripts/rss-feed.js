@@ -130,6 +130,7 @@ hexo.extend.generator.register('straycat_rss_feed', function (locals) {
 
   var atomXml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
+    '<?xml-stylesheet type="text/xsl" href="/atom.xsl"?>',
     '<feed xmlns="http://www.w3.org/2005/Atom">',
     '  <title>' + escXml(siteTitle) + '</title>',
     '  <subtitle>' + escXml(siteDesc) + '</subtitle>',

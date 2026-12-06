@@ -14,6 +14,7 @@ import type {
   VaultConfig,
 } from "../types/blog";
 import {
+  githubLatestDeploy,
   githubPullBlog,
   githubPushAtomic,
   githubVerifyRepo,
@@ -37,10 +38,17 @@ const EMPTY_BLOG: BlogState = {
   music: [],
 };
 
+export interface DeployStatus {
+  state: "idle" | "building" | "success" | "failed";
+  url?: string;
+  sha?: string;
+}
+
 interface StudioContextValue {
   vault: VaultConfig | null;
   booting: boolean;
   syncing: boolean;
+  deployStatus: DeployStatus;
   blog: BlogState;
   setBlog: React.Dispatch<React.SetStateAction<BlogState>>;
   staged: Record<string, StagedChange>;
@@ -65,12 +73,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [vault, setVault] = useState<VaultConfig | null>(null);
   const [booting, setBooting] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [deployStatus, setDeployStatus] = useState<DeployStatus>({ state: "idle" });
   const [blog, setBlog] = useState<BlogState>(EMPTY_BLOG);
   const [staged, setStaged] = useState<Record<string, StagedChange>>({});
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
   const confirmResolverRef = useRef<((ok: boolean) => void) | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const deployPollRef = useRef<number | null>(null);
 
   const showToast = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
@@ -186,7 +196,42 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         }))
       );
       setStaged({});
-      showToast(`推送成功 (${res.files_count} 个文件 · ${res.commit_sha.slice(0, 7)})`);
+      const shortSha = res.commit_sha.slice(0, 7);
+      showToast(`推送成功 (${res.files_count} 个文件 · ${shortSha})，正在监测部署…`);
+
+      if (deployPollRef.current) window.clearInterval(deployPollRef.current);
+      const siteUrl = `https://${vault.owner}.github.io/`;
+      setDeployStatus({ state: "building", sha: shortSha, url: `https://github.com/${vault.owner}/${vault.repo}/actions` });
+
+      let attempts = 0;
+      const activeVault = vault;
+      deployPollRef.current = window.setInterval(async () => {
+        attempts += 1;
+        if (attempts > 25) {
+          if (deployPollRef.current) window.clearInterval(deployPollRef.current);
+          deployPollRef.current = null;
+          setDeployStatus({ state: "idle" });
+          return;
+        }
+        try {
+          const run = await githubLatestDeploy(activeVault);
+          if (!run || !run.head_sha.startsWith(shortSha)) return;
+          if (run.status === "completed") {
+            if (deployPollRef.current) window.clearInterval(deployPollRef.current);
+            deployPollRef.current = null;
+            if (run.conclusion === "success") {
+              setDeployStatus({ state: "success", sha: shortSha, url: siteUrl });
+              showToast("博客已部署上线 ✓");
+            } else {
+              setDeployStatus({ state: "failed", sha: shortSha, url: run.html_url || siteUrl });
+              showToast("博客部署失败，请检查 Actions", true);
+            }
+          }
+        } catch {
+          // Ignore transient poll errors
+        }
+      }, 6000);
+
       return res.commit_sha;
     },
     [vault, staged, showToast]
@@ -218,6 +263,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         vault,
         booting,
         syncing,
+        deployStatus,
         blog,
         setBlog,
         staged,

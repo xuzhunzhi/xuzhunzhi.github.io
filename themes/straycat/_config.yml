@@ -1,6 +1,6 @@
 # 背景音乐：url 填 MP3 直链；留空则尝试同目录 music.mp3
 music:
-  url: /audio/it-happening.flac
+  url: /audio/it-happening.m4a
   title: World Beyond · It's Happening
 
 # 友链 / Friends

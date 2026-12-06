@@ -28,6 +28,7 @@
   <meta name="twitter:image" content="<%= _ogImage %>">
   <link rel="icon" href="/images/avatar.jpg" type="image/jpeg">
   <link rel="apple-touch-icon" href="/images/avatar.jpg">
+  <link rel="manifest" href="<%= url_for('/manifest.webmanifest') %>">
   <link rel="alternate" type="application/rss+xml" title="<%= config.title %> RSS" href="<%= url_for('/rss.xml') %>">
   <link rel="alternate" type="application/atom+xml" title="<%= config.title %> Atom" href="<%= url_for('/atom.xml') %>">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-300-normal.woff2" crossorigin>
@@ -126,7 +127,7 @@
       <% if (siteMeta.footerCredit) { %>
         <p class="footer-credit"><%= siteMeta.footerCredit %></p>
       <% } else { %>
-        <p class="footer-credit">本站由 <a href="https://hexo.io/zh-cn/" target="_blank" rel="noopener">Hexo</a> 驱动，托管于 <a href="https://pages.github.com/" target="_blank" rel="noopener">GitHub Pages</a>。字体来自 <a href="https://fontsource.org/" target="_blank" rel="noopener">Fontsource</a>。支持 <a href="<%= url_for('/rss.xml') %>" target="_blank" rel="noopener">RSS</a> / <a href="<%= url_for('/atom.xml') %>" target="_blank" rel="noopener">Atom</a> 订阅。</p>
+        <p class="footer-credit">本站由 <a href="https://hexo.io/zh-cn/" target="_blank" rel="noopener">Hexo</a> 驱动，托管于 <a href="https://pages.github.com/" target="_blank" rel="noopener">GitHub Pages</a>。字体来自 <a href="https://fontsource.org/" target="_blank" rel="noopener">Fontsource</a>。支持 <a href="<%= url_for('/rss.xml') %>" onclick="return openRssModal(event)">RSS</a> / <a href="<%= url_for('/atom.xml') %>" onclick="return openRssModal(event)">Atom</a> 订阅。</p>
       <% } %>
     </div>
   </footer>

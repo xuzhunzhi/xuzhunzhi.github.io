@@ -405,3 +405,39 @@ pub async fn github_push_atomic(
         files_count: changes.len(),
     })
 }
+
+#[derive(Debug, Serialize)]
+pub struct DeployRunStatus {
+    pub status: String,
+    pub conclusion: Option<String>,
+    pub html_url: String,
+    pub head_sha: String,
+}
+
+#[tauri::command]
+pub async fn github_latest_deploy(config: VaultConfig) -> Result<Option<DeployRunStatus>, String> {
+    let client = build_client(&config.token)?;
+    let url = format!(
+        "https://api.github.com/repos/{}/{}/actions/workflows/hexo-deploy.yml/runs?per_page=1",
+        config.owner, config.repo
+    );
+    let res = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("查询部署状态失败: {}", format_reqwest_err(&e)))?;
+    if !res.status().is_success() {
+        return Ok(None);
+    }
+    let val: Value = res.json().await.map_err(|e| e.to_string())?;
+    let run = match val["workflow_runs"].as_array().and_then(|arr| arr.first()) {
+        Some(r) => r,
+        None => return Ok(None),
+    };
+    Ok(Some(DeployRunStatus {
+        status: run["status"].as_str().unwrap_or("queued").to_string(),
+        conclusion: run["conclusion"].as_str().map(|s| s.to_string()),
+        html_url: run["html_url"].as_str().unwrap_or_default().to_string(),
+        head_sha: run["head_sha"].as_str().unwrap_or_default().to_string(),
+    }))
+}

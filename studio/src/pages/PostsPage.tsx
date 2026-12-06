@@ -6,6 +6,8 @@ import { compressImageFile, resolveBlogAssetUrl } from "../lib/image";
 import { nowDateTimeStr } from "../lib/time";
 import type { CollectionItem, PostItem } from "../types/blog";
 
+const postDraftKey = (file: string) => `straycat_draft_post_v1::${file}`;
+
 export function PostsPage() {
   const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
   const [search, setSearch] = useState("");
@@ -22,6 +24,7 @@ export function PostsPage() {
   const [date, setDate] = useState("");
   const [fileName, setFileName] = useState("");
   const [markdown, setMarkdown] = useState("");
+  const [draftTick, setDraftTick] = useState(0);
   const wysiwygRef = useRef<HTMLDivElement>(null);
 
   const filteredPosts = blog.posts.filter((p) => {
@@ -38,16 +41,65 @@ export function PostsPage() {
   useEffect(() => {
     if (!activePost) return;
     if (selectedFile !== activePost.file) setSelectedFile(activePost.file);
-    setTitle(activePost.title || "");
-    setDesc(activePost.description || "");
-    setCategory(activePost.categories || "");
-    setDate(activePost.date || nowDateTimeStr());
+    let nextTitle = activePost.title || "";
+    let nextDesc = activePost.description || "";
+    let nextCat = activePost.categories || "";
+    let nextDate = activePost.date || nowDateTimeStr();
+    let nextMd = activePost.content || "";
+    try {
+      const raw = localStorage.getItem(postDraftKey(activePost.file));
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (
+          d &&
+          (d.title !== nextTitle || d.desc !== nextDesc || d.category !== nextCat || d.markdown !== nextMd)
+        ) {
+          nextTitle = typeof d.title === "string" ? d.title : nextTitle;
+          nextDesc = typeof d.desc === "string" ? d.desc : nextDesc;
+          nextCat = typeof d.category === "string" ? d.category : nextCat;
+          nextDate = typeof d.date === "string" ? d.date : nextDate;
+          nextMd = typeof d.markdown === "string" ? d.markdown : nextMd;
+          showToast(`已恢复《${nextTitle || activePost.file}》的本地未保存草稿`);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    setTitle(nextTitle);
+    setDesc(nextDesc);
+    setCategory(nextCat);
+    setDate(nextDate);
     setFileName(activePost.file || "");
-    setMarkdown(activePost.content || "");
+    setMarkdown(nextMd);
     if (wysiwygRef.current && !sourceMode) {
-      wysiwygRef.current.innerHTML = markdownToHtml(activePost.content || "", resolveUrl);
+      wysiwygRef.current.innerHTML = markdownToHtml(nextMd, resolveUrl);
     }
   }, [activePost?.file]);
+
+  useEffect(() => {
+    if (!activePost) return;
+    const timer = window.setTimeout(() => {
+      const curMd = !sourceMode && wysiwygRef.current ? htmlToMarkdown(wysiwygRef.current) : markdown;
+      const isDirty =
+        title !== (activePost.title || "") ||
+        desc !== (activePost.description || "") ||
+        category !== (activePost.categories || "") ||
+        curMd !== (activePost.content || "");
+      try {
+        if (!isDirty) {
+          localStorage.removeItem(postDraftKey(activePost.file));
+        } else {
+          localStorage.setItem(
+            postDraftKey(activePost.file),
+            JSON.stringify({ title, desc, category, date, markdown: curMd })
+          );
+        }
+      } catch {
+        // ignore
+      }
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [activePost?.file, title, desc, category, date, markdown, sourceMode, draftTick]);
 
   const toggleSourceMode = () => {
     if (!sourceMode && wysiwygRef.current) {
@@ -116,6 +168,12 @@ export function PostsPage() {
     setSelectedFile(cleanFile);
     setMarkdown(finalMd);
     stageFile(`source/_posts/${cleanFile}`, serializePostMarkdown(updated), `保存文章《${updated.title}》`);
+    try {
+      localStorage.removeItem(postDraftKey(activePost.file));
+      localStorage.removeItem(postDraftKey(cleanFile));
+    } catch {
+      // ignore
+    }
     showToast(`《${updated.title}》已加入待推送队列`);
   };
 
@@ -343,6 +401,7 @@ export function PostsPage() {
                   className="wysiwyg-surface"
                   contentEditable
                   suppressContentEditableWarning
+                  onInput={() => setDraftTick((n) => n + 1)}
                   onKeyDown={handleWysiwygKeyDown}
                   onPaste={handlePasteImage}
                 />

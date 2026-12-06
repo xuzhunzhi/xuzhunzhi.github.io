@@ -550,6 +550,22 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
 }
 .toast.is-error { border-color: rgba(214, 107, 107, 0.65); color: #f3b0b0; }
 
+/* Live Deploy Status Pill */
+.deploy-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: var(--r-xs);
+  border: 1px solid var(--border); background: var(--surface);
+  font-family: var(--font-mono); font-size: 11px; color: var(--text-m);
+  cursor: pointer; white-space: nowrap; transition: border-color 0.16s, color 0.16s;
+}
+.deploy-pill:hover { border-color: rgba(212, 162, 78, 0.45); color: var(--text-p); }
+.deploy-pill.is-building { border-color: rgba(212, 162, 78, 0.35); color: var(--accent-bright); }
+.deploy-pill.is-success { border-color: rgba(114, 179, 132, 0.45); color: #9ad2a8; }
+.deploy-pill.is-failed { border-color: rgba(214, 107, 107, 0.5); color: #f0a4a4; }
+.deploy-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.deploy-pill.is-building .deploy-dot { animation: deployPulse 1.4s ease-in-out infinite; }
+@keyframes deployPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
+
 /* Tablet / Half-Screen Desktop Responsive Layout */
 @media (max-width: 1040px) {
   .topbar { padding: 0 18px; gap: 12px; }
