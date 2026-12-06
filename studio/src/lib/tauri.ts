@@ -89,7 +89,7 @@ export async function getStudioVersion(): Promise<string> {
   try {
     return await getVersion();
   } catch {
-    return "1.1.0";
+    return "1.1.1";
   }
 }
 

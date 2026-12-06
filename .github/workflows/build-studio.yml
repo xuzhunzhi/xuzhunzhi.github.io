@@ -1,4 +1,4 @@
-name: Build Straycat Studio (Android APK)
+name: Build Straycat Studio (Android & Windows)
 
 on:
   workflow_dispatch:
@@ -11,8 +11,6 @@ on:
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -98,6 +96,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
@@ -139,14 +138,74 @@ jobs:
           path: dist-apk/*.apk
           if-no-files-found: error
 
-      - name: Publish GitHub Release
+  build-windows-msi:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: studio/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Studio dependencies
+        working-directory: studio
+        run: npm ci --no-audit --no-fund
+
+      - name: Set Windows MSI version from CI build number
+        shell: pwsh
+        run: |
+          $ver = "1.1.${{ github.run_number }}"
+          node -e "const fs=require('fs'); for (const p of ['studio/package.json','studio/src-tauri/tauri.conf.json']) { const c=JSON.parse(fs.readFileSync(p,'utf8')); c.version='$ver'; fs.writeFileSync(p, JSON.stringify(c, null, 2)); }"
+          (Get-Content studio/src-tauri/Cargo.toml) -replace '^version = ".*"', "version = `"$ver`"" | Set-Content studio/src-tauri/Cargo.toml
+          Write-Output "Patched Windows version to $ver"
+
+      - name: Build Windows MSI
+        working-directory: studio
+        run: npx tauri build --bundles msi
+
+      - name: Upload Windows MSI artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: straycat-studio-windows-msi
+          path: studio/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+
+  publish-release:
+    needs: [build-android-apk, build-windows-msi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v5
+        with:
+          name: straycat-studio-android-apk
+          path: release-assets
+
+      - name: Download Windows MSI
+        uses: actions/download-artifact@v5
+        with:
+          name: straycat-studio-windows-msi
+          path: release-assets
+
+      - name: Publish Combined GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="studio-v1.1.${{ github.run_number }}"
           TITLE="Straycat Studio v1.1.${{ github.run_number }}"
-          APK_FILE=$(ls dist-apk/*.apk | head -n 1)
-          gh release create "$TAG" "$APK_FILE" \
+          ls -la release-assets
+          gh release create "$TAG" release-assets/* \
             --title "$TITLE" \
-            --notes "Automated Android signed build from commit \`${{ github.sha }}\`." \
+            --notes "Automated signed Android APK + Windows x64 MSI build from commit \`${{ github.sha }}\`." \
             --latest

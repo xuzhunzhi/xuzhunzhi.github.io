@@ -41,7 +41,8 @@
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:#292925;border-radius:5px;border:2px solid var(--bg)}
 ::-webkit-scrollbar-thumb:hover{background:#3a3a34}
-html{color-scheme:dark;overflow-y:scroll;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#2e2e2a var(--bg);scroll-behavior:smooth}
+html{color-scheme:dark;overflow-y:scroll;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#2e2e2a var(--bg);scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
+button,a{-webkit-tap-highlight-color:transparent}
 body{
   background:var(--bg);
   color:var(--text-b);
