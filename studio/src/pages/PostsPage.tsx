@@ -17,6 +17,7 @@ export function PostsPage() {
   const [showCollsModal, setShowCollsModal] = useState(false);
   const [draftColls, setDraftColls] = useState<CollectionItem[]>([]);
   const [assignNewCollOnSave, setAssignNewCollOnSave] = useState(false);
+  const [mobileMetaOpen, setMobileMetaOpen] = useState(false);
 
   // Active editor fields
   const [title, setTitle] = useState("");
@@ -1008,8 +1009,8 @@ export function PostsPage() {
   ];
 
   return (
-    <div>
-      <div className="page-hd">
+    <div className={`posts-page${activePost ? " has-active-post" : ""}`}>
+      <div className="page-hd posts-page-hd">
         <div>
           <h1>
             文章与合集 <em>Notes &amp; Collections</em>
@@ -1025,7 +1026,7 @@ export function PostsPage() {
         </div>
       </div>
 
-      <div className="posts-grid">
+      <div className={`posts-grid${activePost ? " has-active-post" : ""}`}>
         <aside className="posts-sidebar">
           <div style={{ marginBottom: 12 }}>
             <input
@@ -1075,7 +1076,7 @@ export function PostsPage() {
           </div>
         </aside>
 
-        <div>
+        <div className="post-editor-pane">
           {!activePost ? (
             <div
               style={{
@@ -1110,21 +1111,31 @@ export function PostsPage() {
                 className="post-editor-toolbar"
                 style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}
               >
-                <span
-                  title={`${sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · ${fileName}`}
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 11,
-                    color: "var(--text-m)",
-                    minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · {fileName}
-                </span>
-                <div className="post-editor-toolbar-actions" style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  <button
+                    type="button"
+                    className="btn-text mobile-back-posts"
+                    onClick={() => setSelectedFile("")}
+                  >
+                    ← 返回列表
+                  </button>
+                  <span
+                    className="post-editor-mode-label"
+                    title={`${sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · ${fileName}`}
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 11,
+                      color: "var(--text-m)",
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · {fileName}
+                  </span>
+                </div>
+                <div className="post-editor-toolbar-actions" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", flexShrink: 0 }}>
                   <input
                     ref={postImgInputRef}
                     type="file"
@@ -1194,6 +1205,16 @@ export function PostsPage() {
                 placeholder="添加一句话简介（可选）…"
               />
 
+              <button
+                type="button"
+                className="mobile-meta-toggle"
+                onClick={() => setMobileMetaOpen((v) => !v)}
+              >
+                <span>文章属性 · {category || "未分类"}{tags ? ` · ${tags}` : ""}</span>
+                <span>{mobileMetaOpen ? "收起 ▴" : "展开 ▾"}</span>
+              </button>
+
+              <div className={`post-meta-drawer${mobileMetaOpen ? " is-open" : ""}`}>
               <div className="post-meta-bar">
                 <CustomSelect
                   value={category}
@@ -1230,7 +1251,7 @@ export function PostsPage() {
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 10, alignItems: "center", paddingBottom: 10, marginBottom: 4, borderBottom: "1px solid var(--border)" }}>
+              <div className="post-extra-meta">
                 <input
                   type="text"
                   className="hairline-input"
@@ -1259,6 +1280,7 @@ export function PostsPage() {
                     }}
                   />
                 </label>
+              </div>
               </div>
 
               <div className="editor-quickbar" role="toolbar" aria-label="编辑快捷栏">

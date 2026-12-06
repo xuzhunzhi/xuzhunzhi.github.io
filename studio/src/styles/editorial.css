@@ -32,7 +32,7 @@
 button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 button, input, textarea, select { font-family: inherit; }
 button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
-html, body, #root { min-height: 100%; background: var(--bg); color: var(--text-p); font-family: var(--font-sans); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+html, body, #root { min-height: 100%; max-width: 100%; overflow-x: clip; background: var(--bg); color: var(--text-p); font-family: var(--font-sans); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 @media (min-width: 761px) and (pointer: fine) {
   html { overflow-y: scroll; scrollbar-gutter: stable; }
 }
@@ -259,6 +259,12 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
   padding: 14px 0; margin: 12px 0 8px;
   border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
 }
+.post-extra-meta {
+  display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center;
+  padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border);
+}
+.posts-grid > *, .post-editor-pane { min-width: 0; max-width: 100%; }
+.mobile-back-posts, .mobile-meta-toggle { display: none; }
 .posts-sidebar { border-right: 1px solid var(--border); padding-right: 18px; position: sticky; top: 76px; align-self: start; }
 .post-list-item {
   width: 100%; text-align: left; background: transparent; border: 0; border-left: 2px solid transparent;
@@ -959,13 +965,27 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
   .moment-subject-inp.show { display: block; }
   .moment-row-head { flex-direction: column !important; align-items: stretch !important; gap: 6px; }
   .moment-row-actions { justify-content: flex-end; }
-  .post-editor-toolbar { flex-direction: column !important; align-items: stretch !important; gap: 8px; }
-  .post-editor-toolbar-actions { justify-content: flex-end; }
-  .posts-grid, .anime-dossier, .post-meta-bar { grid-template-columns: 1fr; }
-  .anime-dossier { gap: 16px; }
-  .anime-dossier-poster { max-width: 132px; margin: 0 auto; }
-  .anime-dossier-sep { display: none; }
-  .posts-sidebar { border-right: 0; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 16px; }
+  .post-editor-toolbar { flex-direction: column !important; align-items: stretch !important; gap: 10px; }
+  .post-editor-toolbar-actions { justify-content: flex-end; flex-wrap: wrap; gap: 8px !important; }
+  .post-editor-mode-label { display: none; }
+  .mobile-back-posts { display: inline-flex; align-items: center; color: var(--accent) !important; font-size: 13px; padding: 2px 0; }
+  .posts-page.has-active-post .posts-page-hd { display: none; }
+  .posts-grid.has-active-post .posts-sidebar { display: none; }
+  .posts-grid:not(.has-active-post) .post-editor-pane { display: none; }
+  .mobile-meta-toggle {
+    display: flex; width: 100%; justify-content: space-between; align-items: center;
+    padding: 9px 10px; margin: 10px 0 8px;
+    border: 1px solid var(--border); border-radius: var(--r-xs);
+    background: var(--surface); color: var(--text-m); font-size: 12px; cursor: pointer;
+  }
+  .post-meta-drawer { display: none; }
+  .post-meta-drawer.is-open { display: block; }
+  .post-extra-meta { grid-template-columns: 1fr; gap: 8px; }
+  .posts-grid, .anime-dossier, .post-meta-bar { grid-template-columns: minmax(0, 1fr); }
+  .posts-sidebar { position: static; border-right: 0; border-bottom: 0; padding-right: 0; padding-bottom: 12px; }
+  .posts-tree { max-height: none !important; }
+  .post-desk-title { font-size: 24px !important; }
+  .editor-quickbar { max-width: 100%; margin: 6px 0 8px; }
   .anime-grid { grid-template-columns: 1fr; }
   .album-hd { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .album-hd-inputs { flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 6px; order: 3; }
