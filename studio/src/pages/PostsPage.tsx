@@ -256,18 +256,32 @@ export function PostsPage() {
             <div style={{ color: "var(--text-m)", padding: "40px 0" }}>暂无文章，点击右上角「新建文章」开始写作。</div>
           ) : (
             <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)" }}>
+              <div
+                className="post-editor-toolbar"
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}
+              >
+                <span
+                  title={`${sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · ${fileName}`}
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 11,
+                    color: "var(--text-m)",
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · {fileName}
                 </span>
-                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <div className="post-editor-toolbar-actions" style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
                   <button type="button" className="btn-text" onClick={toggleSourceMode}>
                     {sourceMode ? "切回所见即所得" : "源码模式 (Ctrl+/)"}
                   </button>
                   <button type="button" className="btn-text danger" onClick={handleDeletePost}>
                     删除
                   </button>
-                  <button type="button" className="btn btn-pub" onClick={handleSavePost}>
+                  <button type="button" className="btn btn-pub" style={{ whiteSpace: "nowrap" }} onClick={handleSavePost}>
                     保存文章
                   </button>
                 </div>

@@ -542,7 +542,7 @@ export function AnimePage() {
                       </button>
                     ))}
                   </div>
-                  <span style={{ color: "var(--border-strong)" }}>·</span>
+                  <span className="anime-dossier-sep" style={{ color: "var(--border-strong)" }}>·</span>
                   <div style={{ display: "inline-flex", gap: 4 }}>
                     {(["watching", "finished", "preparing", "dropped"] as AnimeStatus[]).map((st) => (
                       <button

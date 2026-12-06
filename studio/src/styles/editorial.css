@@ -183,6 +183,7 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
 .tag-badge {
   display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 2px;
   font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em;
+  white-space: nowrap; flex-shrink: 0;
   color: var(--accent); background: rgba(212, 162, 78, 0.1); border: 1px solid rgba(212, 162, 78, 0.25);
 }
 
@@ -381,6 +382,7 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
 .seg-btn {
   background: transparent; border: 1px solid transparent; border-radius: var(--r-xs);
   padding: 3px 9px; font-size: 12px; color: var(--text-m); cursor: pointer;
+  white-space: nowrap;
   transition: color 0.15s, background-color 0.15s, border-color 0.15s;
 }
 .seg-btn:hover { color: var(--text-p); background: rgba(255, 255, 255, 0.04); }
@@ -591,15 +593,27 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
   .stat-cell:nth-child(2n) { border-right: 0; }
   .stat-cell:nth-last-child(-n + 2) { border-bottom: 0; }
   .moment-composer { padding: 14px 14px 12px; }
-  .moment-subject-inp { width: 120px !important; }
+  .moment-composer-top { height: auto; min-height: 36px; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; }
+  .moment-tag-tabs { height: 32px; }
+  .moment-composer-foot { flex-wrap: wrap; gap: 8px; }
+  .moment-composer-shortcut { display: none; }
+  .moment-subject-inp { display: none; width: auto !important; flex: 1; min-width: 120px; text-align: left; }
+  .moment-subject-inp.show { display: block; }
+  .moment-row-head { flex-direction: column !important; align-items: stretch !important; gap: 6px; }
+  .moment-row-actions { justify-content: flex-end; }
+  .post-editor-toolbar { flex-direction: column !important; align-items: stretch !important; gap: 8px; }
+  .post-editor-toolbar-actions { justify-content: flex-end; }
   .posts-grid, .anime-dossier, .post-meta-bar { grid-template-columns: 1fr; }
+  .anime-dossier { gap: 16px; }
+  .anime-dossier-poster { max-width: 132px; margin: 0 auto; }
+  .anime-dossier-sep { display: none; }
   .posts-sidebar { border-right: 0; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 16px; }
   .anime-grid { grid-template-columns: 1fr; }
   .album-hd { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  .album-hd-inputs { flex-direction: column; align-items: stretch; gap: 6px; width: 100%; order: 3; }
+  .album-hd-inputs { flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 6px; order: 3; }
   .album-name-inp { width: 100% !important; }
   .album-mini-strip { display: none; }
-  .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .settings-row { grid-template-columns: 1fr; gap: 4px; }
   .settings-list-row { grid-template-columns: 1fr !important; gap: 8px; }
   .track-card { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; }

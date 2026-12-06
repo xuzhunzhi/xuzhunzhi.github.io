@@ -172,7 +172,7 @@ export function MomentsPage() {
             ))}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <input
               type="text"
               className={`hairline-input moment-subject-inp${tag !== "note" || subject ? " show" : ""}`}
@@ -313,10 +313,10 @@ export function MomentsPage() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "rgba(140,134,123,0.55)" }}>
+            <span className="moment-composer-shortcut" style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "rgba(140,134,123,0.55)", whiteSpace: "nowrap" }}>
               Ctrl + Enter
             </span>
-            <button type="button" className="btn btn-pub" onClick={handlePublish}>
+            <button type="button" className="btn btn-pub" style={{ whiteSpace: "nowrap" }} onClick={handlePublish}>
               {editIdx !== null ? "保存修改" : "发布动态"}
             </button>
           </div>
@@ -346,10 +346,10 @@ export function MomentsPage() {
           const imgs = String(d.image || "").split("|").filter(Boolean);
           return (
             <div key={idx} className="moment-row">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div className="moment-row-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 8px", minWidth: 0 }}>
                   <span className="tag-badge">{TAG_LABELS[d.tag || "note"]}</span>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-m)" }}>{d.date}</span>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-m)", whiteSpace: "nowrap" }}>{d.date}</span>
                   {d.title && <span style={{ fontSize: 12.5, color: "var(--accent-bright)" }}>· {d.title}</span>}
                   {isPinned && <span className="tag-badge">置顶</span>}
                 </div>
