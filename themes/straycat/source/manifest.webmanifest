@@ -9,16 +9,10 @@
   "theme_color": "#0a0a08",
   "icons": [
     {
-      "src": "/images/site-icon-rounded.png",
+      "src": "/images/site-icon-rounded.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "/images/site-icon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ]
 }
