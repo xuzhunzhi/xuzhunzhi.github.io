@@ -1,5 +1,9 @@
 [
   {
+    "type": "post",
+    "file": "避难所-游览指南.md"
+  },
+  {
     "index": 3,
     "type": "dynamic"
   },
