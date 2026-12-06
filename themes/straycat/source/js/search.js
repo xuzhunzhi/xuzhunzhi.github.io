@@ -196,7 +196,7 @@
     });
     var q = String(rawQuery || '').trim();
     if (!q) {
-      return { terms: [], items: pool.slice(0, 8), isRecent: true };
+      return { terms: [], items: pool.slice(0, 8), isRecent: true, totalPool: pool.length };
     }
     var terms = q.split(/\s+/).filter(Boolean);
     var scored = [];
@@ -247,7 +247,7 @@
 
     if (countEl) {
       countEl.textContent = res.isRecent
-        ? '共收录 ' + indexData.length + ' 条内容'
+        ? (activeType === 'all' ? '共收录 ' + indexData.length + ' 条内容' : (TYPE_LABELS[activeType] || '') + ' · 共 ' + res.totalPool + ' 条')
         : '找到 ' + currentResults.length + ' 条结果';
     }
 

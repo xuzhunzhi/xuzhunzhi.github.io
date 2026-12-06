@@ -25,11 +25,19 @@ function fmtDate(val) {
 hexo.extend.generator.register('straycat_search_index', function (locals) {
   var items = [];
 
+  // Build collection slug -> display name map
+  var collMap = {};
+  var collections = (locals.data && Array.isArray(locals.data.collections)) ? locals.data.collections : [];
+  collections.forEach(function (c) {
+    if (c && c.slug && c.name) collMap[c.slug] = c.name;
+  });
+
   // 1. Posts
   (locals.posts || []).forEach(function (post) {
     var plain = stripHtml(post.content || '');
     var desc = String(post.description || '').trim();
-    var category = post.categories && post.categories.length ? post.categories.first().name : '文章';
+    var rawCat = post.categories && post.categories.length ? post.categories.first().name : '';
+    var category = (rawCat && collMap[rawCat]) || rawCat || '文章';
     var url = '/' + String(post.path || '').replace(/^\/+/, '');
     items.push({
       type: 'post',
