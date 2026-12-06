@@ -30,9 +30,11 @@ const EMPTY_BLOG: BlogState = {
   posts: [],
   collections: [],
   dynamics: [],
+  dynamicsDrafts: [],
   watching: [],
   watchingDrafts: [],
   gallery: { albums: [] },
+  galleryDrafts: { albums: [] },
   pinned: [],
   friends: [],
   music: [],
@@ -135,19 +137,26 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setSyncing(true);
       try {
         const pulled = await githubPullBlog(cfg);
-        const parsedPosts = (pulled.posts || [])
-          .map((p) => parsePostMarkdown(p.name, p.content))
-          .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        const parsedPosts = [
+          ...(pulled.draft_posts || []).map((p) => ({ ...parsePostMarkdown(p.name, p.content), isDraft: true })),
+          ...(pulled.posts || []).map((p) => ({ ...parsePostMarkdown(p.name, p.content), isDraft: false })),
+        ].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
         setBlog({
           site: (pulled.site || {}) as SiteMeta,
           posts: parsedPosts,
           collections: (Array.isArray(pulled.collections) ? pulled.collections : []) as CollectionItem[],
           dynamics: (Array.isArray(pulled.dynamics) ? pulled.dynamics : []) as DynamicItem[],
+          dynamicsDrafts: (Array.isArray(pulled.dynamics_drafts) ? pulled.dynamics_drafts : []) as DynamicItem[],
           watching: (Array.isArray(pulled.watching) ? pulled.watching : []) as AnimeItem[],
           watchingDrafts: (Array.isArray(pulled.watching_drafts) ? pulled.watching_drafts : []) as AnimeItem[],
           gallery: {
             albums: Array.isArray(pulled.gallery?.albums) ? (pulled.gallery.albums as GalleryData["albums"]) : [],
+          },
+          galleryDrafts: {
+            albums: Array.isArray(pulled.gallery_drafts?.albums)
+              ? (pulled.gallery_drafts.albums as GalleryData["albums"])
+              : [],
           },
           pinned: (Array.isArray(pulled.pinned) ? pulled.pinned : []) as PinnedItem[],
           friends: (Array.isArray(pulled.friends) ? pulled.friends : []) as FriendItem[],

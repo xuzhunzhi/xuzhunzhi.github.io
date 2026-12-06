@@ -20,6 +20,9 @@ export interface SiteMeta {
   aboutInspiration?: string;
   aboutCoffee?: string;
   aboutMoon?: string;
+  aboutPoem?: string;
+  footerMotto?: string;
+  footerCredit?: string;
   coffeeLogs?: Array<{ type?: string; name: string; date?: string; note?: string }>;
   computerLogs?: Array<{ title: string; date?: string; note?: string }>;
   [key: string]: unknown;
@@ -33,7 +36,10 @@ export interface PostItem {
   edits?: number;
   description?: string;
   categories?: string;
+  tags?: string;
+  cover?: string;
   content: string;
+  isDraft?: boolean;
 }
 
 export interface CollectionItem {
@@ -123,9 +129,11 @@ export interface BlogState {
   posts: PostItem[];
   collections: CollectionItem[];
   dynamics: DynamicItem[];
+  dynamicsDrafts: DynamicItem[];
   watching: AnimeItem[];
   watchingDrafts: AnimeItem[];
   gallery: GalleryData;
+  galleryDrafts: GalleryData;
   pinned: PinnedItem[];
   friends: FriendItem[];
   music: MusicTrack[];

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
 import { getStudioVersion, githubLatestRelease, openExternalUrl, type StudioReleaseInfo } from "../lib/tauri";
+import { compressImageAsWebp, resolveBlogAssetUrl } from "../lib/image";
 import type { FriendItem, MusicTrack, SiteMeta } from "../types/blog";
 
 function parseVerTuple(v: string): [number, number, number] {
@@ -29,11 +30,11 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 export function SettingsPage() {
-  const { blog, setBlog, vault, stageFile, confirm, showToast } = useStudio();
+  const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
   const [site, setSite] = useState<SiteMeta>(blog.site);
   const [friends, setFriends] = useState<FriendItem[]>(blog.friends);
   const [music, setMusic] = useState<MusicTrack[]>(blog.music);
-  const [appVer, setAppVer] = useState<string>("1.0.6");
+  const [appVer, setAppVer] = useState<string>("1.1.0");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [latestRel, setLatestRel] = useState<StudioReleaseInfo | null>(null);
   const [updateMsg, setUpdateMsg] = useState<string>("");
@@ -234,6 +235,57 @@ export function SettingsPage() {
               onChange={(e) => setSite({ ...site, footerByline: e.target.value })}
             />
           </div>
+
+          <div className="settings-row">
+            <label className="settings-k">页脚格言</label>
+            <input
+              type="text"
+              className="settings-inp"
+              placeholder="流浪猫不需要和家猫走一样的路（同步作为友链本站简介）"
+              value={site.footerMotto || ""}
+              onChange={(e) => setSite({ ...site, footerMotto: e.target.value })}
+            />
+          </div>
+
+          <div className="settings-row">
+            <label className="settings-k">页脚致谢</label>
+            <input
+              type="text"
+              className="settings-inp"
+              placeholder="留空则显示默认 Hexo / GitHub Pages / RSS 致谢行"
+              value={site.footerCredit || ""}
+              onChange={(e) => setSite({ ...site, footerCredit: e.target.value })}
+            />
+          </div>
+
+          <div className="settings-row" style={{ alignItems: "center" }}>
+            <label className="settings-k">站点头像</label>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <img
+                src={resolveBlogAssetUrl("/images/avatar.webp", staged, vault)}
+                alt="站点头像"
+                loading="lazy"
+                decoding="async"
+                style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }}
+              />
+              <label className="btn btn-ghost" style={{ cursor: "pointer", padding: "5px 11px", fontSize: 12 }}>
+                更换头像 (WebP)
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    const { dataUrl } = await compressImageAsWebp(f, 512, 0.86);
+                    stageFile("source/images/avatar.webp", dataUrl, "更换站点头像", "binary");
+                    showToast("新头像已压缩为 WebP 并加入待推送队列");
+                  }}
+                />
+              </label>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -245,6 +297,39 @@ export function SettingsPage() {
         </div>
 
         <div className="settings-sheet">
+          <div className="settings-row">
+            <label className="settings-k">关于页名字</label>
+            <input
+              type="text"
+              className="settings-inp"
+              placeholder="许纯之"
+              value={site.aboutName || ""}
+              onChange={(e) => setSite({ ...site, aboutName: e.target.value })}
+            />
+          </div>
+
+          <div className="settings-row">
+            <label className="settings-k">别名 / AKA</label>
+            <input
+              type="text"
+              className="settings-inp mono"
+              placeholder="Xu Zhunzhi / 流浪猫不是LLM / 幼儿班的小超超"
+              value={site.aboutAka || ""}
+              onChange={(e) => setSite({ ...site, aboutAka: e.target.value })}
+            />
+          </div>
+
+          <div className="settings-row">
+            <label className="settings-k">顶部引言诗</label>
+            <textarea
+              className="settings-inp settings-ta"
+              rows={3}
+              value={site.aboutPoem || ""}
+              placeholder="支持换行，留空使用默认三行诗…"
+              onChange={(e) => setSite({ ...site, aboutPoem: e.target.value })}
+            />
+          </div>
+
           <div className="settings-row">
             <label className="settings-k">自我介绍</label>
             <textarea
@@ -268,12 +353,46 @@ export function SettingsPage() {
           </div>
 
           <div className="settings-row">
-            <label className="settings-k">项目 / 折腾</label>
+            <label className="settings-k">统计 · 项目数</label>
             <input
               type="text"
-              className="settings-inp"
+              className="settings-inp mono"
+              placeholder="03"
               value={site.aboutProjects || ""}
               onChange={(e) => setSite({ ...site, aboutProjects: e.target.value })}
+            />
+          </div>
+
+          <div className="settings-row">
+            <label className="settings-k">统计 · 深夜灵感</label>
+            <input
+              type="text"
+              className="settings-inp mono"
+              placeholder="∞"
+              value={site.aboutInspiration || ""}
+              onChange={(e) => setSite({ ...site, aboutInspiration: e.target.value })}
+            />
+          </div>
+
+          <div className="settings-row">
+            <label className="settings-k">统计 · 喝掉咖啡</label>
+            <input
+              type="text"
+              className="settings-inp mono"
+              placeholder="42"
+              value={site.aboutCoffee || ""}
+              onChange={(e) => setSite({ ...site, aboutCoffee: e.target.value })}
+            />
+          </div>
+
+          <div className="settings-row">
+            <label className="settings-k">统计 · 窗外月亮</label>
+            <input
+              type="text"
+              className="settings-inp mono"
+              placeholder="01"
+              value={site.aboutMoon || ""}
+              onChange={(e) => setSite({ ...site, aboutMoon: e.target.value })}
             />
           </div>
         </div>

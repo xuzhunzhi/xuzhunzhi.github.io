@@ -48,7 +48,7 @@ jobs:
 
       - name: Set Android version from CI build number
         run: |
-          VER_NAME="1.0.${{ github.run_number }}"
+          VER_NAME="1.1.${{ github.run_number }}"
           node -e "const fs=require('fs'); const p='studio/src-tauri/tauri.conf.json'; const c=JSON.parse(fs.readFileSync(p,'utf8')); c.version='$VER_NAME'; fs.writeFileSync(p, JSON.stringify(c, null, 2));"
           echo "Patched tauri.conf.json version to $VER_NAME"
 
@@ -120,7 +120,7 @@ jobs:
           fi
 
           mkdir -p dist-apk
-          APK_NAME="straycat-studio-v1.0.${{ github.run_number }}-arm64-signed.apk"
+          APK_NAME="straycat-studio-v1.1.${{ github.run_number }}-arm64-signed.apk"
           "$BUILD_TOOLS/zipalign" -v -p 4 "$RAW_APK" dist-apk/aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks release.keystore \
@@ -143,8 +143,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="studio-v1.0.${{ github.run_number }}"
-          TITLE="Straycat Studio v1.0.${{ github.run_number }}"
+          TAG="studio-v1.1.${{ github.run_number }}"
+          TITLE="Straycat Studio v1.1.${{ github.run_number }}"
           APK_FILE=$(ls dist-apk/*.apk | head -n 1)
           gh release create "$TAG" "$APK_FILE" \
             --title "$TITLE" \

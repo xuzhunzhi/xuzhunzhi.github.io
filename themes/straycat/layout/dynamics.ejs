@@ -73,7 +73,7 @@
           <span class="moment-tag" data-tag="<%= tag %>"><%= tagLabels[tag] || '随笔' %></span>
         </div>
         <% if(d.title){ %><div class="moment-title-line"><%= d.title %></div><% } %>
-        <% if(d.text){ %><div class="moment-content moment-preview <%= needsMore?'is-clamped':'' %>"><%= d.text %></div><% } %>
+        <% if(d.text){ %><div class="moment-content moment-preview <%= needsMore?'is-clamped':'' %>"><%- renderMomentMd(d.text) %></div><% } %>
         <% if(needsMore){ %><button class="moment-more" onclick="event.stopPropagation();openMoment(<%= i %>)">展开全文 →</button><% } %>
         <% if(ims.length){ %><div class="moment-image-grid layout-<%= layout %>"><% ims.slice(0,layout).forEach(function(src){ %><img src="<%= src %>" alt="" loading="lazy" decoding="async"><% }); if(ims.length>layout){ %><span class="moment-image-more">＋<%= ims.length-layout %></span><% } %></div><% } %>
         <div class="moment-foot">

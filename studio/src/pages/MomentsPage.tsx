@@ -12,16 +12,47 @@ const TAG_LABELS: Record<DynamicTag, string> = {
   teardown: "拆机日志",
 };
 
+function renderMomentHtml(text: string): string {
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const inl = (l: string) => {
+    let s = esc(l);
+    s = s.replace(/`([^`\n]+)`/g, '<code style="font-family:var(--font-mono);font-size:12px;padding:1px 4px;border-radius:3px;background:rgba(212,162,78,0.08);border:1px solid rgba(212,162,78,0.2);color:var(--accent)">$1</code>');
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+    s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:var(--accent)">$1</a>');
+    return s;
+  };
+  return String(text || "")
+    .split(/\r?\n/)
+    .map((line) => {
+      const q = line.match(/^\s*>\s?(.*)$/);
+      if (q) return `<span style="display:block;padding-left:10px;border-left:2px solid var(--accent);color:var(--text-m)">${inl(q[1])}</span>`;
+      const li = line.match(/^\s*[-*]\s+(.*)$/);
+      if (li) return `<span style="display:block;padding-left:4px">• ${inl(li[1])}</span>`;
+      return inl(line);
+    })
+    .join("<br />");
+}
+
 export function MomentsPage() {
   const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
   const [tag, setTag] = useState<DynamicTag>("note");
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
   const [customDate, setCustomDate] = useState("");
+  const [liveNow, setLiveNow] = useState(() => nowMinuteStr());
   const [showDateRow, setShowDateRow] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setLiveNow(nowMinuteStr()), 10000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [images, setImages] = useState<string[]>([]);
   const [editIdx, setEditIdx] = useState<number | null>(null);
-  const [filter, setFilter] = useState<"all" | DynamicTag>("all");
+  const [editIsDraft, setEditIsDraft] = useState(false);
+  const [filter, setFilter] = useState<"all" | DynamicTag | "drafts">("all");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const hydratedDraftRef = useRef(false);
 
@@ -70,6 +101,7 @@ export function MomentsPage() {
     setShowDateRow(false);
     setImages([]);
     setEditIdx(null);
+    setEditIsDraft(false);
     try {
       localStorage.removeItem(MOMENT_DRAFT_KEY);
     } catch {
@@ -104,7 +136,7 @@ export function MomentsPage() {
     const imgStr = images.join("|");
 
     let nextDynamics: DynamicItem[];
-    if (editIdx !== null) {
+    if (editIdx !== null && !editIsDraft) {
       nextDynamics = blog.dynamics.map((d, i) =>
         i === editIdx
           ? {
@@ -129,12 +161,19 @@ export function MomentsPage() {
       };
       if (cleanSub) entry.title = cleanSub;
       nextDynamics = [entry, ...blog.dynamics];
+      const nextDrafts =
+        editIdx !== null && editIsDraft
+          ? blog.dynamicsDrafts.filter((_, i) => i !== editIdx)
+          : blog.dynamicsDrafts;
       const nextPinned = blog.pinned.map((p) =>
         p.type === "dynamic" ? { ...p, index: Number(p.index || 0) + 1 } : p
       );
-      setBlog((prev) => ({ ...prev, dynamics: nextDynamics, pinned: nextPinned }));
+      setBlog((prev) => ({ ...prev, dynamics: nextDynamics, dynamicsDrafts: nextDrafts, pinned: nextPinned }));
       stageFile("source/_data/pinned.json", JSON.stringify(nextPinned, null, 2), "顺延置顶动态索引");
       stageFile("source/_data/dynamics.json", JSON.stringify(nextDynamics, null, 2), "发布新动态");
+      if (editIdx !== null && editIsDraft) {
+        stageFile("source/_data/dynamics-drafts.json", JSON.stringify(nextDrafts, null, 2), "动态草稿转正式发布");
+      }
       resetComposer();
       showToast("动态已保存到待推送队列");
       return;
@@ -146,10 +185,59 @@ export function MomentsPage() {
     showToast("动态修改已保存");
   };
 
-  const handleEdit = (idx: number) => {
-    const d = blog.dynamics[idx];
+  const handleSaveMomentDraft = () => {
+    const cleanText = text.trim();
+    const cleanSub = subject.trim();
+    if (!cleanText && !cleanSub) {
+      showToast("草稿内容不能为空", true);
+      return;
+    }
+    const now = nowMinuteStr();
+    const dateVal = customDate.trim() || now;
+    const imgStr = images.join("|");
+    const entry: DynamicItem = {
+      tag,
+      text: cleanText,
+      image: imgStr,
+      date: dateVal,
+      editedAt: now,
+      ...(cleanSub ? { title: cleanSub } : {}),
+    };
+    let nextDrafts: DynamicItem[];
+    if (editIdx !== null && editIsDraft) {
+      nextDrafts = blog.dynamicsDrafts.map((d, i) => (i === editIdx ? entry : d));
+    } else {
+      nextDrafts = [entry, ...blog.dynamicsDrafts];
+    }
+    setBlog((prev) => ({ ...prev, dynamicsDrafts: nextDrafts }));
+    stageFile("source/_data/dynamics-drafts.json", JSON.stringify(nextDrafts, null, 2), "暂存动态草稿");
+    resetComposer();
+    setFilter("drafts");
+    showToast("动态草稿已加入待推送队列（不会公开上线）");
+  };
+
+  const handlePublishDraftItem = (dIdx: number) => {
+    const d = blog.dynamicsDrafts[dIdx];
+    if (!d) return;
+    const now = nowMinuteStr();
+    const entry: DynamicItem = { ...d, date: d.date || now, editedAt: now, publishedAt: now };
+    const nextDynamics = [entry, ...blog.dynamics];
+    const nextDrafts = blog.dynamicsDrafts.filter((_, i) => i !== dIdx);
+    const nextPinned = blog.pinned.map((p) =>
+      p.type === "dynamic" ? { ...p, index: Number(p.index || 0) + 1 } : p
+    );
+    setBlog((prev) => ({ ...prev, dynamics: nextDynamics, dynamicsDrafts: nextDrafts, pinned: nextPinned }));
+    stageFile("source/_data/pinned.json", JSON.stringify(nextPinned, null, 2), "顺延置顶动态索引");
+    stageFile("source/_data/dynamics.json", JSON.stringify(nextDynamics, null, 2), "从草稿发布动态");
+    stageFile("source/_data/dynamics-drafts.json", JSON.stringify(nextDrafts, null, 2), "移除已发布的动态草稿");
+    showToast("草稿已转为正式动态");
+  };
+
+  const handleEdit = (idx: number, fromDraft = false) => {
+    const d = fromDraft ? blog.dynamicsDrafts[idx] : blog.dynamics[idx];
     if (!d) return;
     setEditIdx(idx);
+    setEditIsDraft(fromDraft);
     setTag(d.tag || "note");
     setSubject(d.title || "");
     setText(d.text || "");
@@ -159,19 +247,26 @@ export function MomentsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleDelete = async (idx: number) => {
-    const d = blog.dynamics[idx];
+  const handleDelete = async (idx: number, fromDraft = false) => {
+    const d = fromDraft ? blog.dynamicsDrafts[idx] : blog.dynamics[idx];
     const snippet = (d?.title || d?.text || "").slice(0, 42);
     const ok = await confirm({
-      title: "删除这条动态？",
-      message: snippet ? `「${snippet}${snippet.length >= 42 ? "…" : ""}」` : "该动态将被移除。",
+      title: `删除这条${fromDraft ? "草稿" : "动态"}？`,
+      message: snippet ? `「${snippet}${snippet.length >= 42 ? "…" : ""}」` : "该条目将被移除。",
       confirmText: "确认删除",
     });
     if (!ok) return;
-    const next = blog.dynamics.filter((_, i) => i !== idx);
-    setBlog((prev) => ({ ...prev, dynamics: next }));
-    stageFile("source/_data/dynamics.json", JSON.stringify(next, null, 2), "删除一条动态");
-    showToast("动态已删除并加入待推送队列");
+    if (fromDraft) {
+      const next = blog.dynamicsDrafts.filter((_, i) => i !== idx);
+      setBlog((prev) => ({ ...prev, dynamicsDrafts: next }));
+      stageFile("source/_data/dynamics-drafts.json", JSON.stringify(next, null, 2), "删除一条动态草稿");
+      showToast("草稿已删除并加入待推送队列");
+    } else {
+      const next = blog.dynamics.filter((_, i) => i !== idx);
+      setBlog((prev) => ({ ...prev, dynamics: next }));
+      stageFile("source/_data/dynamics.json", JSON.stringify(next, null, 2), "删除一条动态");
+      showToast("动态已删除并加入待推送队列");
+    }
   };
 
   const handleTogglePin = (idx: number) => {
@@ -349,43 +444,111 @@ export function MomentsPage() {
               className="btn-text"
               onClick={() => {
                 setShowDateRow((v) => !v);
-                if (!customDate) setCustomDate(nowMinuteStr());
               }}
             >
-              时间 · {customDate || "现在"}
+              时间 · {customDate || liveNow}
             </button>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span className="moment-composer-shortcut" style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "rgba(140,134,123,0.55)", whiteSpace: "nowrap" }}>
               Ctrl + Enter
             </span>
+            <button type="button" className="btn btn-ghost" style={{ whiteSpace: "nowrap" }} onClick={handleSaveMomentDraft}>
+              {editIdx !== null && editIsDraft ? "保存草稿" : "暂存草稿"}
+            </button>
             <button type="button" className="btn btn-pub" style={{ whiteSpace: "nowrap" }} onClick={handlePublish}>
-              {editIdx !== null ? "保存修改" : "发布动态"}
+              {editIdx !== null && !editIsDraft ? "保存修改" : "发布动态"}
             </button>
           </div>
         </div>
       </div>
 
       <div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--border)", paddingBottom: 10, marginBottom: 4 }}>
-          <span style={{ fontFamily: "var(--font-serif)", fontSize: 18 }}>已发布 ({blog.dynamics.length})</span>
-          <div style={{ display: "flex", gap: 14 }}>
-            {(["all", "note", "coffee", "teardown"] as const).map((f) => (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, borderBottom: "1px solid var(--border)", paddingBottom: 10, marginBottom: 4 }}>
+          <span style={{ fontFamily: "var(--font-serif)", fontSize: 18 }}>
+            {filter === "drafts" ? `草稿箱 (${blog.dynamicsDrafts.length})` : `已发布 (${blog.dynamics.length})`}
+          </span>
+          <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+            {(["all", "note", "coffee", "teardown", "drafts"] as const).map((f) => (
               <button
                 key={f}
                 type="button"
-                className={`btn-text${filter === f ? "" : ""}`}
+                className="btn-text"
                 style={{ color: filter === f ? "var(--accent-bright)" : "var(--text-m)" }}
                 onClick={() => setFilter(f)}
               >
-                {f === "all" ? "全部" : f === "note" ? "随笔" : f === "coffee" ? "Coffee" : "拆机"}
+                {f === "all"
+                  ? "全部"
+                  : f === "note"
+                    ? "随笔"
+                    : f === "coffee"
+                      ? "Coffee"
+                      : f === "teardown"
+                        ? "拆机"
+                        : `草稿箱 (${blog.dynamicsDrafts.length})`}
               </button>
             ))}
           </div>
         </div>
 
-        {filtered.map(({ d, idx }) => {
+        {filter === "drafts" ? (
+          blog.dynamicsDrafts.length === 0 ? (
+            <div style={{ padding: "28px 0", fontSize: 13, color: "var(--text-m)" }}>
+              暂无动态草稿，写一半可以点「暂存草稿」跨设备同步。
+            </div>
+          ) : (
+            blog.dynamicsDrafts.map((d, idx) => {
+              const imgs = String(d.image || "").split("|").filter(Boolean);
+              return (
+                <div key={idx} className="moment-row">
+                  <div className="moment-row-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 8px", minWidth: 0 }}>
+                      <span className="tag-badge">草稿</span>
+                      <span className="tag-badge">{TAG_LABELS[d.tag || "note"]}</span>
+                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-m)", whiteSpace: "nowrap" }}>{d.date}</span>
+                      {d.title && <span style={{ fontSize: 12.5, color: "var(--accent-bright)" }}>· {d.title}</span>}
+                    </div>
+                    <div className="moment-row-actions">
+                      <button type="button" className="btn-text" style={{ color: "var(--accent)" }} onClick={() => handlePublishDraftItem(idx)}>
+                        发布
+                      </button>
+                      <button type="button" className="btn-text" onClick={() => handleEdit(idx, true)}>
+                        编辑
+                      </button>
+                      <button type="button" className="btn-text danger" onClick={() => handleDelete(idx, true)}>
+                        删除
+                      </button>
+                    </div>
+                  </div>
+                  <div
+                    style={{ color: "var(--text-b)", fontSize: 14, lineHeight: 1.85 }}
+                    dangerouslySetInnerHTML={{ __html: renderMomentHtml(d.text) }}
+                  />
+                  {imgs.length > 0 && (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                      {imgs.map((src, i) => (
+                        <span
+                          key={i}
+                          style={{
+                            padding: "2px 8px",
+                            border: "1px solid var(--border)",
+                            borderRadius: 2,
+                            fontFamily: "var(--font-mono)",
+                            fontSize: 11,
+                            color: "var(--text-m)",
+                          }}
+                        >
+                          {src.split("/").pop()}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )
+        ) : filtered.map(({ d, idx }) => {
           const isPinned = blog.pinned.some((p) => p.type === "dynamic" && Number(p.index) === idx);
           const imgs = String(d.image || "").split("|").filter(Boolean);
           return (
@@ -409,9 +572,10 @@ export function MomentsPage() {
                   </button>
                 </div>
               </div>
-              <div style={{ whiteSpace: "pre-line", color: "var(--text-b)", fontSize: 14, lineHeight: 1.85 }}>
-                {d.text}
-              </div>
+              <div
+                style={{ color: "var(--text-b)", fontSize: 14, lineHeight: 1.85 }}
+                dangerouslySetInnerHTML={{ __html: renderMomentHtml(d.text) }}
+              />
               {imgs.length > 0 && (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
                   {imgs.map((src, i) => (

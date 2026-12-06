@@ -22,8 +22,19 @@ export function parsePostMarkdown(fileName: string, raw: string): PostItem {
       const key = m[1].trim();
       let val = m[2].trim();
       if (!val && lines[i + 1] && /^\s*-\s+/.test(lines[i + 1])) {
-        val = lines[i + 1].replace(/^\s*-\s+/, "").trim();
-        i++;
+        const items: string[] = [];
+        while (lines[i + 1] && /^\s*-\s+/.test(lines[i + 1])) {
+          items.push(unquote(lines[i + 1].replace(/^\s*-\s+/, "").trim()));
+          i++;
+        }
+        val = items.join(", ");
+      } else if (val.startsWith("[") && val.endsWith("]")) {
+        val = val
+          .slice(1, -1)
+          .split(",")
+          .map((s) => unquote(s.trim()))
+          .filter(Boolean)
+          .join(", ");
       }
       meta[key] = unquote(val);
     }
@@ -36,6 +47,8 @@ export function parsePostMarkdown(fileName: string, raw: string): PostItem {
     edits: Number(meta.edits || 0) || 0,
     description: meta.description || "",
     categories: meta.categories || "",
+    tags: meta.tags || "",
+    cover: meta.cover || "",
     content: content.trimStart(),
   };
 }
@@ -51,6 +64,14 @@ export function serializePostMarkdown(p: PostItem): string {
   if (p.edits) lines.push(`edits: ${p.edits}`);
   if (p.description) lines.push(`description: ${escYaml(p.description)}`);
   if (p.categories) lines.push(`categories: ${escYaml(p.categories)}`);
+  const tagList = String(p.tags || "")
+    .split(/[,，]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (tagList.length) {
+    lines.push(`tags: [${tagList.map(escYaml).join(", ")}]`);
+  }
+  if (p.cover && p.cover.trim()) lines.push(`cover: ${escYaml(p.cover.trim())}`);
   lines.push("---", "", p.content || "");
   return lines.join("\n");
 }
@@ -163,6 +184,7 @@ function serializeInlineNode(node: Node): string {
   if (tag === "br") return "\n";
   if (tag === "strong" || tag === "b") return children.trim() ? `**${children}**` : "";
   if (tag === "em" || tag === "i") return children.trim() ? `*${children}*` : "";
+  if (tag === "u") return children.trim() ? `<u>${children}</u>` : "";
   if (tag === "del" || tag === "s") return children.trim() ? `~~${children}~~` : "";
   if (tag === "code") return `\`${(el.textContent || "").replace(/\u200B/g, "")}\``;
   if (tag === "a") return `[${children}](${el.getAttribute("href") || ""})`;
@@ -188,18 +210,45 @@ export function htmlToMarkdown(root: HTMLElement): string {
     if (tag === "h1") blocks.push(`# ${serializeInlineNode(el).trim()}`);
     else if (tag === "h2") blocks.push(`## ${serializeInlineNode(el).trim()}`);
     else if (tag === "h3") blocks.push(`### ${serializeInlineNode(el).trim()}`);
+    else if (tag === "h4") blocks.push(`#### ${serializeInlineNode(el).trim()}`);
+    else if (tag === "h5") blocks.push(`##### ${serializeInlineNode(el).trim()}`);
+    else if (tag === "h6") blocks.push(`###### ${serializeInlineNode(el).trim()}`);
     else if (tag === "blockquote") blocks.push(`> ${serializeInlineNode(el).trim()}`);
     else if (tag === "hr") blocks.push("---");
     else if (tag === "pre") blocks.push(`\`\`\`\n${el.textContent || ""}\n\`\`\``);
-    else if (tag === "ul") {
-      const items = Array.from(el.querySelectorAll(":scope > li"))
-        .map((li) => `- ${serializeInlineNode(li).trim()}`)
-        .filter((s) => s !== "-");
-      if (items.length) blocks.push(items.join("\n"));
-    } else if (tag === "ol") {
-      const items = Array.from(el.querySelectorAll(":scope > li"))
-        .map((li, idx) => `${idx + 1}. ${serializeInlineNode(li).trim()}`)
-        .filter((s) => !/^\d+\.$/.test(s));
+    else if (tag === "ul" || tag === "ol") {
+      const serializeList = (listEl: HTMLElement, depth: number): string[] => {
+        const isOrdered = listEl.tagName.toLowerCase() === "ol";
+        const indent = "  ".repeat(depth);
+        const lines: string[] = [];
+        let num = 1;
+        for (const li of Array.from(listEl.children)) {
+          if (li.tagName.toLowerCase() !== "li") continue;
+          const inlineParts: string[] = [];
+          const nestedLists: HTMLElement[] = [];
+          for (const ch of Array.from(li.childNodes)) {
+            if (
+              ch.nodeType === Node.ELEMENT_NODE &&
+              ((ch as HTMLElement).tagName.toLowerCase() === "ul" ||
+                (ch as HTMLElement).tagName.toLowerCase() === "ol")
+            ) {
+              nestedLists.push(ch as HTMLElement);
+            } else {
+              inlineParts.push(serializeInlineNode(ch));
+            }
+          }
+          const text = inlineParts.join("").replace(/\n+$/, "").trim();
+          const marker = isOrdered ? `${num++}.` : "-";
+          if (text || nestedLists.length) {
+            lines.push(`${indent}${marker} ${text}`.trimEnd());
+          }
+          for (const sub of nestedLists) {
+            lines.push(...serializeList(sub, depth + 1));
+          }
+        }
+        return lines;
+      };
+      const items = serializeList(el, 0);
       if (items.length) blocks.push(items.join("\n"));
     } else {
       const text = serializeInlineNode(el).replace(/\n+$/, "").trim();

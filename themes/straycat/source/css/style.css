@@ -2928,6 +2928,29 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   border-color:var(--border-accent);
   background:var(--accent-soft);
 }
+.moment-content code,.moment-modal-text code{
+  font-family:var(--font-mono);
+  font-size:.86em;
+  padding:1px 5px;
+  border-radius:3px;
+  background:rgba(212,162,78,.09);
+  border:1px solid rgba(212,162,78,.22);
+  color:var(--accent);
+}
+.moment-content a,.moment-modal-text a{
+  color:var(--accent);
+  text-decoration:none;
+  border-bottom:1px solid var(--border-accent);
+}
+.moment-content a:hover,.moment-modal-text a:hover{color:var(--accent-bright)}
+.moment-quote{
+  display:block;
+  padding:2px 0 2px 12px;
+  margin:4px 0;
+  border-left:2px solid var(--accent);
+  color:var(--text-m);
+}
+.moment-li{display:block;padding-left:6px}
 @media(max-width:640px){
   .friends-wall{grid-template-columns:1fr}
   .friend-directory-card{padding:16px}

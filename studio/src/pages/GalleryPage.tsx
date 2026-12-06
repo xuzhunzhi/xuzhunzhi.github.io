@@ -6,19 +6,23 @@ import type { GalleryAlbum } from "../types/blog";
 
 export function GalleryPage() {
   const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
+  const [viewMode, setViewMode] = useState<"published" | "drafts">("published");
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
+
+  const isDraftMode = viewMode === "drafts";
+  const currentAlbums = isDraftMode ? blog.galleryDrafts.albums : blog.gallery.albums;
 
   const toggleAlbum = (idx: number) => {
     setExpanded((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
 
   const allExpanded =
-    blog.gallery.albums.length > 0 && blog.gallery.albums.every((_, i) => !!expanded[i]);
+    currentAlbums.length > 0 && currentAlbums.every((_, i) => !!expanded[i]);
 
   const toggleAllAlbums = () => {
     const next: Record<number, boolean> = {};
     if (!allExpanded) {
-      blog.gallery.albums.forEach((_, i) => {
+      currentAlbums.forEach((_, i) => {
         next[i] = true;
       });
     }
@@ -27,26 +31,55 @@ export function GalleryPage() {
 
   const updateAlbums = (nextAlbums: GalleryAlbum[], summary: string) => {
     const nextGallery = { albums: nextAlbums };
-    setBlog((prev) => ({ ...prev, gallery: nextGallery }));
-    stageFile("source/_data/gallery.json", JSON.stringify(nextGallery, null, 2), summary);
+    if (isDraftMode) {
+      setBlog((prev) => ({ ...prev, galleryDrafts: nextGallery }));
+      stageFile("source/_data/gallery-drafts.json", JSON.stringify(nextGallery, null, 2), summary);
+    } else {
+      setBlog((prev) => ({ ...prev, gallery: nextGallery }));
+      stageFile("source/_data/gallery.json", JSON.stringify(nextGallery, null, 2), summary);
+    }
   };
 
-  const handleNewAlbum = () => {
-    const next = [{ name: `新相册 ${todayDateStr().slice(0, 7)}`, desc: "", images: [] }, ...blog.gallery.albums];
-    updateAlbums(next, "新建相册");
-    setExpanded((prev) => {
-      const shifted: Record<number, boolean> = { 0: true };
-      Object.entries(prev).forEach(([k, v]) => {
-        if (v) shifted[Number(k) + 1] = true;
-      });
-      return shifted;
-    });
-    showToast("已新建相册");
+  const handleNewAlbum = (asDraft = false) => {
+    const newAlbum: GalleryAlbum = { name: `${asDraft ? "草稿相册" : "新相册"} ${todayDateStr().slice(0, 7)}`, desc: "", images: [] };
+    if (asDraft) {
+      const next = [newAlbum, ...blog.galleryDrafts.albums];
+      setBlog((prev) => ({ ...prev, galleryDrafts: { albums: next } }));
+      stageFile("source/_data/gallery-drafts.json", JSON.stringify({ albums: next }, null, 2), "新建草稿相册");
+      setViewMode("drafts");
+    } else {
+      const next = [newAlbum, ...blog.gallery.albums];
+      setBlog((prev) => ({ ...prev, gallery: { albums: next } }));
+      stageFile("source/_data/gallery.json", JSON.stringify({ albums: next }, null, 2), "新建相册");
+      setViewMode("published");
+    }
+    setExpanded({ 0: true });
+    showToast(asDraft ? "已新建草稿相册（不会公开上线）" : "已新建相册");
+  };
+
+  const handleTransferAlbum = (aIdx: number) => {
+    const album = currentAlbums[aIdx];
+    if (!album) return;
+    if (isDraftMode) {
+      const nextDrafts = blog.galleryDrafts.albums.filter((_, i) => i !== aIdx);
+      const nextPub = [album, ...blog.gallery.albums];
+      setBlog((prev) => ({ ...prev, gallery: { albums: nextPub }, galleryDrafts: { albums: nextDrafts } }));
+      stageFile("source/_data/gallery.json", JSON.stringify({ albums: nextPub }, null, 2), `发布相册「${album.name}」`);
+      stageFile("source/_data/gallery-drafts.json", JSON.stringify({ albums: nextDrafts }, null, 2), `移除已发布草稿相册「${album.name}」`);
+      showToast(`相册「${album.name}」已移至正式发布`);
+    } else {
+      const nextPub = blog.gallery.albums.filter((_, i) => i !== aIdx);
+      const nextDrafts = [album, ...blog.galleryDrafts.albums];
+      setBlog((prev) => ({ ...prev, gallery: { albums: nextPub }, galleryDrafts: { albums: nextDrafts } }));
+      stageFile("source/_data/gallery.json", JSON.stringify({ albums: nextPub }, null, 2), `将相册「${album.name}」退回草稿箱`);
+      stageFile("source/_data/gallery-drafts.json", JSON.stringify({ albums: nextDrafts }, null, 2), `暂存草稿相册「${album.name}」`);
+      showToast(`相册「${album.name}」已移入草稿箱`);
+    }
   };
 
   const handleUploadPhotos = async (aIdx: number, files: File[]) => {
     if (!files.length) return;
-    const album = blog.gallery.albums[aIdx];
+    const album = currentAlbums[aIdx];
     const folder = (album.name || "album").replace(/[\\/:*?"<>|]+/g, "_");
     const newPhotos = [...album.images];
 
@@ -81,28 +114,28 @@ export function GalleryPage() {
       });
     }
 
-    const next = blog.gallery.albums.map((a, i) => (i === aIdx ? { ...a, images: newPhotos } : a));
+    const next = currentAlbums.map((a, i) => (i === aIdx ? { ...a, images: newPhotos } : a));
     updateAlbums(next, `向相册「${album.name}」添加 ${files.length} 张照片`);
     showToast(`已解析 EXIF 并添加 ${files.length} 张照片`);
   };
 
   const handleDeleteAlbum = async (aIdx: number) => {
-    const album = blog.gallery.albums[aIdx];
+    const album = currentAlbums[aIdx];
     const ok = await confirm({
-      title: `删除相册「${album.name}」？`,
-      message: `包含 ${album.images.length} 张照片记录，删除后将从相册列表中移除。`,
+      title: `删除${isDraftMode ? "草稿" : ""}相册「${album.name}」？`,
+      message: `包含 ${album.images.length} 张照片记录，删除后将从列表中移除。`,
       confirmText: "确认删除相册",
     });
     if (!ok) return;
     updateAlbums(
-      blog.gallery.albums.filter((_, i) => i !== aIdx),
+      currentAlbums.filter((_, i) => i !== aIdx),
       `删除相册「${album.name}」`
     );
     showToast("相册已删除");
   };
 
   const handleDeletePhoto = async (aIdx: number, pIdx: number) => {
-    const album = blog.gallery.albums[aIdx];
+    const album = currentAlbums[aIdx];
     const photo = album.images[pIdx];
     const ok = await confirm({
       title: "移除这张照片？",
@@ -110,7 +143,7 @@ export function GalleryPage() {
       confirmText: "确认移除",
     });
     if (!ok) return;
-    const next = blog.gallery.albums.map((a, i) =>
+    const next = currentAlbums.map((a, i) =>
       i === aIdx ? { ...a, images: a.images.filter((_, j) => j !== pIdx) } : a
     );
     updateAlbums(next, "移除相册照片");
@@ -124,19 +157,53 @@ export function GalleryPage() {
             图片与相册 <em>Gallery</em>
           </h1>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {blog.gallery.albums.length > 0 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {currentAlbums.length > 0 && (
             <button type="button" className="btn btn-ghost" onClick={toggleAllAlbums}>
               {allExpanded ? "全部收起" : "全部展开"}
             </button>
           )}
-          <button type="button" className="btn btn-pub" onClick={handleNewAlbum}>
+          <button type="button" className="btn btn-ghost" onClick={() => handleNewAlbum(true)}>
+            + 草稿相册
+          </button>
+          <button type="button" className="btn btn-pub" onClick={() => handleNewAlbum(false)}>
             + 新建相册
           </button>
         </div>
       </div>
 
-      {blog.gallery.albums.map((album, aIdx) => {
+      <div style={{ display: "flex", gap: 16, borderBottom: "1px solid var(--border)", paddingBottom: 10, marginBottom: 18 }}>
+        <button
+          type="button"
+          className="btn-text"
+          style={{ color: !isDraftMode ? "var(--accent-bright)" : "var(--text-m)" }}
+          onClick={() => {
+            setViewMode("published");
+            setExpanded({});
+          }}
+        >
+          已发布 ({blog.gallery.albums.length})
+        </button>
+        <button
+          type="button"
+          className="btn-text"
+          style={{ color: isDraftMode ? "var(--accent-bright)" : "var(--text-m)" }}
+          onClick={() => {
+            setViewMode("drafts");
+            setExpanded({});
+          }}
+        >
+          草稿箱 ({blog.galleryDrafts.albums.length})
+        </button>
+      </div>
+
+      {currentAlbums.length === 0 && (
+        <div style={{ padding: "28px 0", fontSize: 13, color: "var(--text-m)" }}>
+          {isDraftMode ? "暂无草稿相册，点击右上角「+ 草稿相册」可先整理照片再发布。" : "暂无已发布相册。"}
+        </div>
+      )}
+
+      {currentAlbums.map((album, aIdx) => {
         const isOpen = !!expanded[aIdx];
         const previewImgs = album.images.slice(0, 4);
         return (
@@ -160,7 +227,7 @@ export function GalleryPage() {
                   onChange={(e) => {
                     const val = e.target.value;
                     updateAlbums(
-                      blog.gallery.albums.map((a, i) => (i === aIdx ? { ...a, name: val } : a)),
+                      currentAlbums.map((a, i) => (i === aIdx ? { ...a, name: val } : a)),
                       "修改相册名称"
                     );
                   }}
@@ -174,7 +241,7 @@ export function GalleryPage() {
                   onChange={(e) => {
                     const val = e.target.value;
                     updateAlbums(
-                      blog.gallery.albums.map((a, i) => (i === aIdx ? { ...a, desc: val } : a)),
+                      currentAlbums.map((a, i) => (i === aIdx ? { ...a, desc: val } : a)),
                       "修改相册简介"
                     );
                   }}
@@ -210,6 +277,9 @@ export function GalleryPage() {
                     }}
                   />
                 </label>
+                <button type="button" className="btn-text" onClick={() => handleTransferAlbum(aIdx)}>
+                  {isDraftMode ? "发布" : "转草稿"}
+                </button>
                 <button type="button" className="btn-text danger" onClick={() => handleDeleteAlbum(aIdx)}>
                   删除
                 </button>
@@ -238,7 +308,7 @@ export function GalleryPage() {
                             placeholder="无标题"
                             onChange={(e) => {
                               const val = e.target.value;
-                              const next = blog.gallery.albums.map((a, i) =>
+                              const next = currentAlbums.map((a, i) =>
                                 i === aIdx
                                   ? { ...a, images: a.images.map((x, j) => (j === pIdx ? { ...x, caption: val } : x)) }
                                   : a
@@ -247,7 +317,22 @@ export function GalleryPage() {
                             }}
                           />
                           <div className="photo-card-foot">
-                            <span>{img.date || "—"}</span>
+                            <input
+                              type="text"
+                              className="hairline-input"
+                              style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--text-m)", padding: "1px 0", width: 92 }}
+                              value={img.date || ""}
+                              placeholder="YYYY-MM-DD"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const next = currentAlbums.map((a, i) =>
+                                  i === aIdx
+                                    ? { ...a, images: a.images.map((x, j) => (j === pIdx ? { ...x, date: val } : x)) }
+                                    : a
+                                );
+                                updateAlbums(next, "修改照片日期");
+                              }}
+                            />
                             <button type="button" className="btn-text danger" style={{ padding: "1px 4px", fontSize: 11 }} onClick={() => handleDeletePhoto(aIdx, pIdx)}>
                               移除
                             </button>

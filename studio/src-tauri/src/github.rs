@@ -130,14 +130,17 @@ pub struct RawPostFile {
 pub struct PulledBlogData {
     pub site: Value,
     pub dynamics: Value,
+    pub dynamics_drafts: Value,
     pub watching: Value,
     pub watching_drafts: Value,
     pub gallery: Value,
+    pub gallery_drafts: Value,
     pub collections: Value,
     pub pinned: Value,
     pub friends: Value,
     pub music: Value,
     pub posts: Vec<RawPostFile>,
+    pub draft_posts: Vec<RawPostFile>,
 }
 
 fn parse_json_or(opt: Option<String>, fallback: Value) -> Value {
@@ -159,9 +162,11 @@ pub async fn github_pull_blog(config: VaultConfig) -> Result<PulledBlogData, Str
 
     let h_site = spawn_fetch("source/_data/site.json");
     let h_dynamics = spawn_fetch("source/_data/dynamics.json");
+    let h_dynamics_drafts = spawn_fetch("source/_data/dynamics-drafts.json");
     let h_watching = spawn_fetch("source/_data/watching.json");
     let h_drafts = spawn_fetch("source/_data/watching-drafts.json");
     let h_gallery = spawn_fetch("source/_data/gallery.json");
+    let h_gallery_drafts = spawn_fetch("source/_data/gallery-drafts.json");
     let h_collections = spawn_fetch("source/_data/collections.json");
     let h_pinned = spawn_fetch("source/_data/pinned.json");
     let h_friends = spawn_fetch("source/_data/friends.json");
@@ -169,63 +174,93 @@ pub async fn github_pull_blog(config: VaultConfig) -> Result<PulledBlogData, Str
 
     let site_raw = h_site.await.map_err(|e| format!("任务失败: {e}"))??;
     let dynamics_raw = h_dynamics.await.map_err(|e| format!("任务失败: {e}"))??;
+    let dynamics_drafts_raw = h_dynamics_drafts.await.map_err(|e| format!("任务失败: {e}"))??;
     let watching_raw = h_watching.await.map_err(|e| format!("任务失败: {e}"))??;
     let drafts_raw = h_drafts.await.map_err(|e| format!("任务失败: {e}"))??;
     let gallery_raw = h_gallery.await.map_err(|e| format!("任务失败: {e}"))??;
+    let gallery_drafts_raw = h_gallery_drafts.await.map_err(|e| format!("任务失败: {e}"))??;
     let collections_raw = h_collections.await.map_err(|e| format!("任务失败: {e}"))??;
     let pinned_raw = h_pinned.await.map_err(|e| format!("任务失败: {e}"))??;
     let friends_raw = h_friends.await.map_err(|e| format!("任务失败: {e}"))??;
     let music_raw = h_music.await.map_err(|e| format!("任务失败: {e}"))??;
 
-    // List source/_posts and fetch markdown files concurrently
-    let posts_url = format!(
-        "https://api.github.com/repos/{}/{}/contents/source/_posts?ref={}",
-        config.owner,
-        config.repo,
-        urlencoding::encode(&config.branch)
-    );
-    let mut posts = Vec::new();
-    let list_res = client
-        .get(&posts_url)
-        .send()
-        .await
-        .map_err(|e| format!("读取文章目录失败: {e}"))?;
-    if list_res.status().is_success() {
-        let arr: Vec<Value> = list_res.json().await.unwrap_or_default();
-        let mut join_set = tokio::task::JoinSet::new();
-        for item in arr {
-            let name = item["name"].as_str().unwrap_or("").to_string();
-            if !name.ends_with(".md") {
-                continue;
-            }
-            let c = client.clone();
-            let cfg = config.clone();
-            join_set.spawn(async move {
-                let path = format!("source/_posts/{name}");
-                match fetch_text_file(&c, &cfg, &path).await {
-                    Ok(Some(content)) => Some(RawPostFile { name, content }),
-                    _ => None,
+    // Helper to list a markdown directory (source/_posts or source/_drafts)
+    async fn fetch_md_dir(
+        client: &reqwest::Client,
+        config: &VaultConfig,
+        dir: &str,
+    ) -> Result<Vec<RawPostFile>, String> {
+        let url = format!(
+            "https://api.github.com/repos/{}/{}/contents/{}?ref={}",
+            config.owner,
+            config.repo,
+            dir,
+            urlencoding::encode(&config.branch)
+        );
+        let mut items = Vec::new();
+        let list_res = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(|e| format!("读取 {dir} 目录失败: {e}"))?;
+        if list_res.status().is_success() {
+            let arr: Vec<Value> = list_res.json().await.unwrap_or_default();
+            let mut join_set = tokio::task::JoinSet::new();
+            for item in arr {
+                let name = item["name"].as_str().unwrap_or("").to_string();
+                if !name.ends_with(".md") {
+                    continue;
                 }
-            });
-        }
-        while let Some(res) = join_set.join_next().await {
-            if let Ok(Some(post)) = res {
-                posts.push(post);
+                let c = client.clone();
+                let cfg = config.clone();
+                let d = dir.to_string();
+                join_set.spawn(async move {
+                    let path = format!("{d}/{name}");
+                    match fetch_text_file(&c, &cfg, &path).await {
+                        Ok(Some(content)) => Some(RawPostFile { name, content }),
+                        _ => None,
+                    }
+                });
+            }
+            while let Some(res) = join_set.join_next().await {
+                if let Ok(Some(post)) = res {
+                    items.push(post);
+                }
             }
         }
+        Ok(items)
     }
+
+    let h_posts = {
+        let c = client.clone();
+        let cfg = config.clone();
+        tokio::spawn(async move { fetch_md_dir(&c, &cfg, "source/_posts").await })
+    };
+    let h_draft_posts = {
+        let c = client.clone();
+        let cfg = config.clone();
+        tokio::spawn(async move { fetch_md_dir(&c, &cfg, "source/_drafts").await })
+    };
+    let posts = h_posts.await.map_err(|e| format!("任务失败: {e}"))??;
+    let draft_posts = h_draft_posts
+        .await
+        .map_err(|e| format!("任务失败: {e}"))?
+        .unwrap_or_default();
 
     Ok(PulledBlogData {
         site: parse_json_or(site_raw, json!({})),
         dynamics: parse_json_or(dynamics_raw, json!([])),
+        dynamics_drafts: parse_json_or(dynamics_drafts_raw, json!([])),
         watching: parse_json_or(watching_raw, json!([])),
         watching_drafts: parse_json_or(drafts_raw, json!([])),
         gallery: parse_json_or(gallery_raw, json!({ "albums": [] })),
+        gallery_drafts: parse_json_or(gallery_drafts_raw, json!({ "albums": [] })),
         collections: parse_json_or(collections_raw, json!([])),
         pinned: parse_json_or(pinned_raw, json!([])),
         friends: parse_json_or(friends_raw, json!([])),
         music: parse_json_or(music_raw, json!([])),
         posts,
+        draft_posts,
     })
 }
 

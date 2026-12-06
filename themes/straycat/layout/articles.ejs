@@ -87,6 +87,21 @@
         <span class="collection-open">浏览合集 ↗</span>
       </a>
       <% }); %>
+      <% var uncategorized = []; site.posts.sort('date', -1).each(function(post){ if(!post.categories || !post.categories.length) uncategorized.push(post); }); %>
+      <% if (uncategorized.length) { %>
+      <div class="collection-row collection-row-static">
+        <div class="collection-index">
+          <span class="collection-num">0<%= names.length + 1 %></span>
+          <span class="collection-count-lbl"><%= uncategorized.length %> 篇文章</span>
+        </div>
+        <div class="collection-body">
+          <div class="collection-name">零散篇章</div>
+          <div class="collection-desc">暂未归入合集的独立文章与随笔</div>
+          <ul class="collection-items"><% uncategorized.slice(0,6).forEach(function(p){ %><li><a href="<%= url_for(p.path) %>" style="color:inherit;text-decoration:none"><%= p.title %></a></li><% }) %></ul>
+        </div>
+        <a class="collection-open" href="<%= url_for(uncategorized[0].path) %>">阅读最新 ↗</a>
+      </div>
+      <% } %>
     </div>
   </div>
 </div>

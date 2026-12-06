@@ -17,14 +17,17 @@ export interface RawPostFile {
 export interface PulledBlogData {
   site: Record<string, unknown>;
   dynamics: unknown[];
+  dynamics_drafts?: unknown[];
   watching: unknown[];
   watching_drafts: unknown[];
   gallery: { albums?: unknown[] };
+  gallery_drafts?: { albums?: unknown[] };
   collections: unknown[];
   pinned: unknown[];
   friends: unknown[];
   music: unknown[];
   posts: RawPostFile[];
+  draft_posts?: RawPostFile[];
 }
 
 export interface PushResult {
@@ -86,7 +89,7 @@ export async function getStudioVersion(): Promise<string> {
   try {
     return await getVersion();
   } catch {
-    return "1.0.6";
+    return "1.1.0";
   }
 }
 
