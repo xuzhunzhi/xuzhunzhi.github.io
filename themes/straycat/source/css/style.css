@@ -1387,6 +1387,7 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
 .image-day-row>time small{font-family:var(--font-sans);font-size:12px;color:var(--text-m);margin-left:2px;transition:color .24s ease}
 .image-day-row:hover>time small{color:var(--accent-dim)}
 .image-day-images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@keyframes mediaShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .image-timeline-media{
   position:relative;
   aspect-ratio:4/3;
@@ -1395,17 +1396,21 @@ main.is-leaving{opacity:0;transform:translateY(-6px);pointer-events:none}
   border-radius:var(--r-sm);
   background:linear-gradient(110deg,var(--surface) 25%,var(--surface2) 50%,var(--surface) 75%);
   background-size:200% 100%;
+  animation:mediaShimmer 1.8s ease-in-out infinite;
   cursor:zoom-in;
   transition:border-color .24s ease,transform .24s ease;
 }
+.image-timeline-media.is-loaded{animation:none;background:var(--surface)}
 .image-timeline-media:hover{border-color:var(--border-accent)}
 .image-timeline-media img{
   width:100%;
   height:100%;
   object-fit:cover;
   display:block;
-  transition:transform .38s cubic-bezier(.22,.61,.36,1);
+  opacity:0;
+  transition:opacity .26s ease,transform .38s cubic-bezier(.22,.61,.36,1);
 }
+.image-timeline-media.is-loaded img{opacity:1}
 .image-timeline-media:hover img{transform:scale(1.04)}
 .image-timeline-media figcaption{
   position:absolute;

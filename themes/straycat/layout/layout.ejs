@@ -37,7 +37,7 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-400-italic.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/dm-mono-latin-400-normal.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/zcool-xiaowei-brand.woff2" crossorigin>
-  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=64">
+  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=65">
 </head>
 <body>
   <div class="pjax-bar" id="pjaxBar" aria-hidden="true"></div>
@@ -763,11 +763,28 @@
   </script>
   <script src="<%= url_for('/js/search.js') %>" defer></script>
   <script>
-    if ('serviceWorker' in navigator && location.protocol === 'https:') {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('/sw.js').catch(function () {});
-      });
-    }
+    (function () {
+      var warmThumbs = <%- JSON.stringify(((site.data.gallery && site.data.gallery.albums) || []).reduce(function(acc, a){ (a.images || []).forEach(function(im){ var u = im.thumb || im.src; if (u && acc.length < 12) acc.push(u); }); return acc; }, [])).replace(/</g, '\\u003c') %>;
+      function prewarm() {
+        if (!warmThumbs.length) return;
+        try { if (sessionStorage.getItem('straycat-thumbs-warmed') === '1') return; sessionStorage.setItem('straycat-thumbs-warmed', '1'); } catch (e) {}
+        var run = function () {
+          warmThumbs.forEach(function (u) {
+            try { fetch(u, { credentials: 'same-origin' }).catch(function () {}); } catch (e) {}
+          });
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2500 });
+        else setTimeout(run, 1000);
+      }
+      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js')
+            .then(function () { return navigator.serviceWorker.ready; })
+            .then(prewarm)
+            .catch(function () {});
+        });
+      }
+    })();
   </script>
 </body>
 </html>
