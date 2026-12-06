@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="åé®æ°ç ç¤¾ BUPT Digital Club">
+  <!--
+    åé®æ°ç ç¤¾ ç«ç¹å¾æ ï¼faviconï¼
+    ä¸ assets/images/logo-mark.svg åä¸ä»½å ä½ï¼"æ£æé»è¾¹"åçè¯çä¸»ä½ï¼ï¼
+    å·®å«åªå¨éè²åæ³ï¼favicon æ¯ç¬ç«æä»¶ï¼ç¨åºå®è² + prefers-color-scheme ééæµè§å¨ä¸»é¢ã
+    å ä½ç­æ¯èªåå§ä½å¾æµéï¼åå¾ 1000 ç»å¸ â æ­¤å¤ /5ï¼ï¼
+      è¯çä½ 556x556 @ (217,214)ãåæ¿ 448x448ãå¼èå 30 / èè· 47 / çªåº 49ã
+  -->
+  <style>
+    .body  { fill: #172236; }
+    .board { fill: #ffffff; }
+    .ink   { fill: #10131a; }
+    .wire  { stroke: #10131a; }
+    
+  </style>
+  <rect width="200" height="200" rx="36" fill="#f5f4ef"/>
+
+  <g class="body">
+    <!-- å·¦ 11 æ ¹ -->
+    <rect x="33" y="53" width="10.4" height="6"/><rect x="33" y="62.4" width="10.4" height="6"/>
+    <rect x="33" y="71.8" width="10.4" height="6"/><rect x="33" y="81.2" width="10.4" height="6"/>
+    <rect x="33" y="90.6" width="10.4" height="6"/><rect x="33" y="100" width="10.4" height="6"/>
+    <rect x="33" y="109.4" width="10.4" height="6"/><rect x="33" y="118.8" width="10.4" height="6"/>
+    <rect x="33" y="128.2" width="10.4" height="6"/><rect x="33" y="137.6" width="10.4" height="6"/>
+    <rect x="33" y="147" width="10.4" height="6"/>
+    <!-- å³ 11 æ ¹ -->
+    <rect x="156.6" y="53" width="10.4" height="6"/><rect x="156.6" y="62.4" width="10.4" height="6"/>
+    <rect x="156.6" y="71.8" width="10.4" height="6"/><rect x="156.6" y="81.2" width="10.4" height="6"/>
+    <rect x="156.6" y="90.6" width="10.4" height="6"/><rect x="156.6" y="100" width="10.4" height="6"/>
+    <rect x="156.6" y="109.4" width="10.4" height="6"/><rect x="156.6" y="118.8" width="10.4" height="6"/>
+    <rect x="156.6" y="128.2" width="10.4" height="6"/><rect x="156.6" y="137.6" width="10.4" height="6"/>
+    <rect x="156.6" y="147" width="10.4" height="6"/>
+    <!-- ä¸ 12 æ ¹ -->
+    <rect x="53.8" y="32.4" width="6" height="10.4"/><rect x="63.2" y="32.4" width="6" height="10.4"/>
+    <rect x="72.6" y="32.4" width="6" height="10.4"/><rect x="82" y="32.4" width="6" height="10.4"/>
+    <rect x="91.4" y="32.4" width="6" height="10.4"/><rect x="100.8" y="32.4" width="6" height="10.4"/>
+    <rect x="110.2" y="32.4" width="6" height="10.4"/><rect x="119.6" y="32.4" width="6" height="10.4"/>
+    <rect x="129" y="32.4" width="6" height="10.4"/><rect x="138.4" y="32.4" width="6" height="10.4"/>
+    <rect x="147.8" y="32.4" width="6" height="10.4"/><rect x="157.2" y="32.4" width="6" height="10.4"/>
+    <!-- ä¸ 12 æ ¹ -->
+    <rect x="53.8" y="154" width="6" height="10.4"/><rect x="63.2" y="154" width="6" height="10.4"/>
+    <rect x="72.6" y="154" width="6" height="10.4"/><rect x="82" y="154" width="6" height="10.4"/>
+    <rect x="91.4" y="154" width="6" height="10.4"/><rect x="100.8" y="154" width="6" height="10.4"/>
+    <rect x="110.2" y="154" width="6" height="10.4"/><rect x="119.6" y="154" width="6" height="10.4"/>
+    <rect x="129" y="154" width="6" height="10.4"/><rect x="138.4" y="154" width="6" height="10.4"/>
+    <rect x="147.8" y="154" width="6" height="10.4"/><rect x="157.2" y="154" width="6" height="10.4"/>
+    <!-- è¯çä½ -->
+    <rect x="43.4" y="42.8" width="111.2" height="111.2" rx="3.5"/>
+  </g>
+
+  <rect class="board" x="47" y="50" width="82" height="82" rx="2"/>
+
+  <g class="ink">
+    <text x="51" y="68" font-family="'Arial Black','Helvetica Neue',Arial,system-ui,sans-serif"
+          font-size="13.5" font-weight="900" letter-spacing="-0.5">BUPT</text>
+    <text x="51" y="81.5" font-family="'Arial Black','Helvetica Neue',Arial,system-ui,sans-serif"
+          font-size="13.5" font-weight="900" letter-spacing="-0.5">DIGCLUB</text>
+    <text x="51" y="123" font-family="ui-monospace,Consolas,'Courier New',monospace"
+          font-size="5.1" font-weight="700" letter-spacing="-0.4">011111100001</text>
+  </g>
+
+  <g class="wire" fill="none" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M84 97h7l4-4h28"/>
+    <path d="M84 104h5l4-4h30"/>
+    <path d="M84 111h3l4-4h32"/>
+  </g>
+  <g fill="none" class="wire" stroke-width="1.7">
+    <circle cx="84" cy="97" r="2.1"/>
+    <circle cx="84" cy="104" r="2.1"/>
+    <circle cx="84" cy="111" r="2.1"/>
+  </g>
+</svg>
