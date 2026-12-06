@@ -33,12 +33,43 @@ export function SettingsPage() {
 
   const handleSaveAll = useCallback(() => {
     const cleanMusic = music.filter((m) => m.title.trim() || m.url.trim());
-    setBlog((prev) => ({ ...prev, site, friends, music: cleanMusic }));
-    stageFile("source/_data/site.json", JSON.stringify(site, null, 2), "更新站点与关于页设置");
-    stageFile("source/_data/friends.json", JSON.stringify(friends, null, 2), "更新友链列表");
-    stageFile("source/_data/music.json", JSON.stringify(cleanMusic, null, 2), "更新背景音乐歌单");
-    showToast("站点配置、友链与歌单已加入待推送队列");
-  }, [music, site, friends, setBlog, stageFile, showToast]);
+    const cleanFriends = friends
+      .map((f) => ({
+        name: f.name.trim(),
+        url: f.url.trim(),
+        desc: (f.desc || "").trim(),
+      }))
+      .filter((f) => f.name || f.url);
+
+    const siteChanged = JSON.stringify(site) !== JSON.stringify(blog.site);
+    const friendsChanged = JSON.stringify(cleanFriends) !== JSON.stringify(blog.friends);
+    const musicChanged = JSON.stringify(cleanMusic) !== JSON.stringify(blog.music);
+
+    if (!siteChanged && !friendsChanged && !musicChanged) {
+      showToast("当前没有需要保存的配置修改");
+      return;
+    }
+
+    setSite(site);
+    setFriends(cleanFriends);
+    setMusic(cleanMusic);
+    setBlog((prev) => ({ ...prev, site, friends: cleanFriends, music: cleanMusic }));
+
+    const savedLabels: string[] = [];
+    if (siteChanged) {
+      stageFile("source/_data/site.json", JSON.stringify(site, null, 2), "更新站点与关于页设置");
+      savedLabels.push("站点配置");
+    }
+    if (friendsChanged) {
+      stageFile("source/_data/friends.json", JSON.stringify(cleanFriends, null, 2), "更新友链列表");
+      savedLabels.push("友链");
+    }
+    if (musicChanged) {
+      stageFile("source/_data/music.json", JSON.stringify(cleanMusic, null, 2), "更新背景音乐歌单");
+      savedLabels.push("歌单");
+    }
+    showToast(`${savedLabels.join("、")}已加入待推送队列，请点击右上角「待推送」推送`);
+  }, [music, site, friends, blog.site, blog.friends, blog.music, setBlog, stageFile, showToast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -381,6 +412,29 @@ export function SettingsPage() {
           </div>
         )}
       </section>
+
+      {isDirty && (
+        <div className="settings-dirty-bar">
+          <span className="settings-dirty-label">● 有未保存的配置修改</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setSite(blog.site);
+                setFriends(blog.friends);
+                setMusic(blog.music);
+                showToast("已撤销未保存修改");
+              }}
+            >
+              还原
+            </button>
+            <button type="button" className="btn btn-pub" onClick={handleSaveAll}>
+              保存并加入待推送
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
