@@ -80,11 +80,17 @@ export function SettingsPage() {
   const handleSaveAll = useCallback(() => {
     const cleanMusic = music.filter((m) => m.title.trim() || m.url.trim());
     const cleanFriends = friends
-      .map((f) => ({
-        name: f.name.trim(),
-        url: f.url.trim(),
-        desc: (f.desc || "").trim(),
-      }))
+      .map((f) => {
+        let u = f.url.trim();
+        if (u && !/^(https?:\/\/|\/\/|mailto:)/i.test(u)) {
+          u = `https://${u}`;
+        }
+        return {
+          name: f.name.trim(),
+          url: u,
+          desc: (f.desc || "").trim(),
+        };
+      })
       .filter((f) => f.name || f.url);
 
     const siteChanged = JSON.stringify(site) !== JSON.stringify(blog.site);

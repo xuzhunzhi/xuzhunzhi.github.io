@@ -28,7 +28,7 @@
   <meta name="twitter:image" content="<%= _ogImage %>">
   <link rel="icon" href="/images/site-icon-rounded.png?v=3" type="image/png">
   <link rel="apple-touch-icon" href="/images/site-icon-rounded.png?v=3">
-  <link rel="manifest" href="<%= url_for('/manifest.webmanifest') %>?v=3">
+  <link rel="manifest" href="<%= url_for('/manifest.webmanifest') %>?v=4">
   <link rel="alternate" type="application/rss+xml" title="<%= config.title %> RSS" href="<%= url_for('/rss.xml') %>">
   <link rel="alternate" type="application/atom+xml" title="<%= config.title %> Atom" href="<%= url_for('/atom.xml') %>">
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-300-normal.woff2" crossorigin>
@@ -114,8 +114,8 @@
         <div class="footer-friends">
           <span class="friends-label">友链 / Friends</span>
           <div class="friends-list">
-            <% friends.forEach(function(f){ %>
-              <a class="friend" href="<%= f.url || '#' %>" target="_blank" rel="noopener" title="<%= f.desc || '' %>"><%= f.name %></a>
+            <% friends.forEach(function(f){ var _furl = String(f.url || '').trim(); if (_furl && !/^(https?:\/\/|\/\/|mailto:)/i.test(_furl)) _furl = 'https://' + _furl; %>
+              <a class="friend" href="<%= _furl || '#' %>" target="_blank" rel="noopener" title="<%= f.desc || '' %>"><%= f.name %></a>
             <% }) %>
           </div>
         </div>

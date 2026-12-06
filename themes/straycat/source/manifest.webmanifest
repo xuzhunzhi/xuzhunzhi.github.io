@@ -1,10 +1,14 @@
 {
+  "id": "/",
   "name": "流浪猫的避难所",
   "short_name": "避难所",
   "description": "一只被抛弃在尘世之中的猫的个人博客与数字避难所",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
   "background_color": "#0a0a08",
   "theme_color": "#0a0a08",
   "icons": [
