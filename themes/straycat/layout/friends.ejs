@@ -1,0 +1,125 @@
+<%
+  var siteMeta = site.data.site || {};
+  var friends = Array.isArray(site.data.friends) ? site.data.friends : (theme.friends || []);
+  var baseUrl = String(config.url || 'https://xuzhunzhi.github.io').replace(/\/+$/, '');
+  var siteName = config.title || '流浪猫的避难所';
+  var siteDesc = siteMeta.footerMotto || config.subtitle || '一只被抛弃在尘世之中的猫的个人博客与数字避难所';
+  var siteAvatar = baseUrl + '/images/site-icon-rounded.png';
+  function normUrl(raw) {
+    var u = String(raw || '').trim();
+    if (u && !/^(https?:\/\/|\/\/|mailto:)/i.test(u)) u = 'https://' + u;
+    return u;
+  }
+  function hostOf(u) {
+    try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u.replace(/^https?:\/\//i, '').replace(/\/.*$/, ''); }
+  }
+  function originOf(u) {
+    try { return new URL(u).origin; } catch (e) { return ''; }
+  }
+  function initialOf(name) {
+    var s = String(name || '').trim();
+    return s ? Array.from(s)[0].toUpperCase() : '✦';
+  }
+  var mySiteJson = JSON.stringify({ name: siteName, url: baseUrl + '/', avatar: siteAvatar, desc: siteDesc }, null, 2);
+%>
+<section class="hero">
+  <h1 class="hero-title">Friends &amp; <em>Neighbors</em></h1>
+  <p class="hero-sub">散落在互联网角落里的避难所与邻居们。</p>
+</section>
+
+<div class="sec-hd"><span class="sec-num">01 / directory</span><span class="sec-title">邻居名录</span><span class="sec-line"></span><span class="friends-total"><%= String(friends.length).padStart(2, '0') %></span></div>
+
+<% if (friends && friends.length) { %>
+  <div class="friends-wall">
+    <% friends.forEach(function(f){
+      var href = normUrl(f.url);
+      var host = hostOf(href);
+      var origin = originOf(href);
+      var avatar = String(f.avatar || '').trim() || (origin ? (origin + '/favicon.ico') : '');
+      var initial = initialOf(f.name);
+    %>
+      <a class="friend-directory-card" href="<%= href || '#' %>" target="_blank" rel="noopener">
+        <div class="friend-dir-avatar" aria-hidden="true">
+          <% if (avatar) { %>
+            <img src="<%= avatar %>" alt="" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+            <span class="friend-dir-initial" style="display:none"><%= initial %></span>
+          <% } else { %>
+            <span class="friend-dir-initial"><%= initial %></span>
+          <% } %>
+        </div>
+        <div class="friend-dir-body">
+          <div class="friend-dir-head">
+            <strong class="friend-dir-name"><%= f.name %></strong>
+            <span class="friend-dir-arrow" aria-hidden="true">↗</span>
+          </div>
+          <div class="friend-dir-host"><%= host || href %></div>
+          <% if (f.desc) { %><p class="friend-dir-desc"><%= f.desc %></p><% } %>
+        </div>
+      </a>
+    <% }) %>
+  </div>
+<% } else { %>
+  <p class="empty">还没有邻居，等第一位朋友来敲门。</p>
+<% } %>
+
+<div class="sec-hd" style="margin-top:64px"><span class="sec-num">02 / exchange</span><span class="sec-title">本站信息 · 交换友链</span><span class="sec-line"></span></div>
+
+<div class="friend-self-card">
+  <div class="friend-self-head">
+    <p class="friend-self-note">欢迎独立博客与个人站点互换友链。先在贵站加上本站信息，再在下方留言区留下你的站点名称、链接、简介（以及可选头像）即可。</p>
+    <button type="button" class="friend-copy-all" onclick="copyFriendField(<%= JSON.stringify(mySiteJson) %>, this)">复制 JSON</button>
+  </div>
+  <div class="friend-self-grid">
+    <div class="friend-self-row">
+      <span>名称</span>
+      <code><%= siteName %></code>
+      <button type="button" onclick="copyFriendField(<%= JSON.stringify(siteName) %>, this)">复制</button>
+    </div>
+    <div class="friend-self-row">
+      <span>链接</span>
+      <code><%= baseUrl %>/</code>
+      <button type="button" onclick="copyFriendField(<%= JSON.stringify(baseUrl + '/') %>, this)">复制</button>
+    </div>
+    <div class="friend-self-row">
+      <span>头像</span>
+      <code><%= siteAvatar %></code>
+      <button type="button" onclick="copyFriendField(<%= JSON.stringify(siteAvatar) %>, this)">复制</button>
+    </div>
+    <div class="friend-self-row">
+      <span>简介</span>
+      <code><%= siteDesc %></code>
+      <button type="button" onclick="copyFriendField(<%= JSON.stringify(siteDesc) %>, this)">复制</button>
+    </div>
+  </div>
+</div>
+
+<section class="comments" aria-label="申请友链">
+  <div class="comments-label">申请友链 / Leave Your Link</div>
+  <div class="giscus-host" id="friendsGiscus"></div>
+</section>
+
+<script>
+(function(){
+  window.copyFriendField = function(text, btn){
+    function done(){
+      if(!btn) return;
+      var orig = btn.dataset.orig || btn.textContent;
+      btn.dataset.orig = orig;
+      btn.textContent = '已复制 ✓';
+      btn.classList.add('is-copied');
+      setTimeout(function(){ btn.textContent = orig; btn.classList.remove('is-copied'); }, 1600);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){
+        var ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done();
+      });
+    } else {
+      var ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done();
+    }
+  };
+  var host = document.getElementById('friendsGiscus');
+  if(host && typeof window.mountGiscus === 'function'){
+    window.mountGiscus(host, 'pathname', '');
+  }
+})();
+</script>

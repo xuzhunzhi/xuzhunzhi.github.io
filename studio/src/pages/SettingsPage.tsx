@@ -85,9 +85,11 @@ export function SettingsPage() {
         if (u && !/^(https?:\/\/|\/\/|mailto:)/i.test(u)) {
           u = `https://${u}`;
         }
+        const av = (f.avatar || "").trim();
         return {
           name: f.name.trim(),
           url: u,
+          ...(av ? { avatar: av } : {}),
           desc: (f.desc || "").trim(),
         };
       })
@@ -448,6 +450,15 @@ export function SettingsPage() {
                   value={f.url}
                   onChange={(e) =>
                     setFriends((prev) => prev.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))
+                  }
+                />
+                <input
+                  type="text"
+                  className="friend-url-inp"
+                  placeholder="头像链接（可选，留空自动获取网站图标）"
+                  value={f.avatar || ""}
+                  onChange={(e) =>
+                    setFriends((prev) => prev.map((x, i) => (i === idx ? { ...x, avatar: e.target.value } : x)))
                   }
                 />
                 <input

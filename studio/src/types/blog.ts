@@ -109,6 +109,7 @@ export interface PinnedItem {
 export interface FriendItem {
   name: string;
   url: string;
+  avatar?: string;
   desc?: string;
 }
 

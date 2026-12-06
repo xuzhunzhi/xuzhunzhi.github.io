@@ -37,7 +37,7 @@
   <link rel="preload" as="font" type="font/woff2" href="/fonts/cormorant-garamond-latin-400-italic.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/dm-mono-latin-400-normal.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="/fonts/zcool-xiaowei-brand.woff2" crossorigin>
-  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=65">
+  <link rel="stylesheet" href="<%= url_for('/css/style.css') %>?v=66">
 </head>
 <body>
   <div class="pjax-bar" id="pjaxBar" aria-hidden="true"></div>
@@ -51,6 +51,7 @@
     else if (/^images/.test(curPath)) { activeNav = 'images'; pageKicker = 'GALLERY'; }
     else if (/^(dynamics|coffee|teardown)/.test(curPath)) { activeNav = 'dynamics'; pageKicker = 'DYNAMICS'; }
     else if (/^anime/.test(curPath)) { activeNav = 'anime'; pageKicker = 'ANIME'; }
+    else if (/^friends/.test(curPath)) { activeNav = 'about'; pageKicker = 'FRIENDS'; }
     else if (/^about/.test(curPath)) { activeNav = 'about'; pageKicker = 'ABOUT'; }
 
     // 统一合并动态流（动态 + 历史 coffeeLogs / computerLogs，保证弹窗索引一致）
@@ -112,7 +113,10 @@
       <% var friends = Array.isArray(site.data.friends) ? site.data.friends : theme.friends; %>
       <% if (friends && friends.length) { %>
         <div class="footer-friends">
-          <span class="friends-label">友链 / Friends</span>
+          <div class="footer-friends-head">
+            <span class="friends-label">友链 / Friends</span>
+            <a class="friends-more-link" href="<%= url_for('/friends/') %>">全部友链 &amp; 申请 →</a>
+          </div>
           <div class="friends-list">
             <% friends.forEach(function(f){ var _furl = String(f.url || '').trim(); if (_furl && !/^(https?:\/\/|\/\/|mailto:)/i.test(_furl)) _furl = 'https://' + _furl; %>
               <a class="friend" href="<%= _furl || '#' %>" target="_blank" rel="noopener" title="<%= f.desc || '' %>"><%= f.name %></a>
