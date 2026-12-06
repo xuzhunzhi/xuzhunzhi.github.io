@@ -219,7 +219,7 @@ export function AnimePage() {
       <div key={`${draft ? "d" : "w"}-${idx}`} className="anime-card">
         <div className="anime-card-body">
           <div className="anime-poster" onClick={() => openModal(w, idx, draft)}>
-            {posterUrl ? <img src={posterUrl} alt={w.title} loading="lazy" /> : <span>NO COVER</span>}
+            {posterUrl ? <img src={posterUrl} alt={w.title} loading="lazy" decoding="async" /> : <span>NO COVER</span>}
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-m)" }}>
@@ -351,16 +351,16 @@ export function AnimePage() {
                   <div className="anime-stack" onClick={() => toggleSeries(unit.name)}>
                     {covers[2] && (
                       <div className="anime-stack-layer layer-2">
-                        <img src={covers[2]} alt="" loading="lazy" />
+                        <img src={covers[2]} alt="" loading="lazy" decoding="async" />
                       </div>
                     )}
                     {covers[1] && (
                       <div className="anime-stack-layer layer-1">
-                        <img src={covers[1]} alt="" loading="lazy" />
+                        <img src={covers[1]} alt="" loading="lazy" decoding="async" />
                       </div>
                     )}
                     <div className="anime-stack-layer">
-                      {covers[0] ? <img src={covers[0]} alt={unit.name} loading="lazy" /> : <span>SERIES</span>}
+                      {covers[0] ? <img src={covers[0]} alt={unit.name} loading="lazy" decoding="async" /> : <span>SERIES</span>}
                     </div>
                   </div>
                   <div style={{ minWidth: 0 }}>
@@ -449,7 +449,7 @@ export function AnimePage() {
             <div className="anime-dossier">
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <label className="anime-dossier-poster" title="点击上传或更换封面">
-                  {coverPreviewUrl ? <img src={coverPreviewUrl} alt="" /> : <span>暂无封面</span>}
+                  {coverPreviewUrl ? <img src={coverPreviewUrl} alt="" loading="lazy" decoding="async" /> : <span>暂无封面</span>}
                   <span className="anime-dossier-poster-ov">更换封面</span>
                   <input
                     type="file"

@@ -290,7 +290,7 @@ export function MomentsPage() {
                     color: "var(--text-b)",
                   }}
                 >
-                  {url && <img src={url} alt="" style={{ width: 22, height: 22, objectFit: "cover", borderRadius: 2 }} />}
+                  {url && <img src={url} alt="" loading="lazy" decoding="async" style={{ width: 22, height: 22, objectFit: "cover", borderRadius: 2 }} />}
                   <span>{src.split("/").pop()}</span>
                   <button
                     type="button"

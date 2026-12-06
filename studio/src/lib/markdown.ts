@@ -67,7 +67,7 @@ function inlineMdToHtml(line: string, resolveUrl: (u: string) => string): string
   let out = escHtml(line);
   out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
     const resolved = resolveUrl(src);
-    return `<img src="${escHtml(resolved)}" data-raw-src="${escHtml(src)}" alt="${escHtml(alt)}" />`;
+    return `<img src="${escHtml(resolved)}" data-raw-src="${escHtml(src)}" alt="${escHtml(alt)}" loading="lazy" decoding="async" />`;
   });
   out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   out = out.replace(/`([^`]+)`/g, "<code>$1</code>");

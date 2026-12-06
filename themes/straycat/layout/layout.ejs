@@ -223,7 +223,7 @@
   <div class="imgdetail" id="imgdetail" onclick="if(event.target===this)closeLightbox()">
     <div class="imgdetail-inner">
       <button class="moment-x" onclick="closeLightbox()" aria-label="关闭">×</button>
-      <div class="imgdetail-media"><img id="lightboxImg" alt=""></div>
+      <div class="imgdetail-media"><img id="lightboxImg" alt="" decoding="async"></div>
       <div class="imgdetail-info" id="imgdetailInfo"></div>
     </div>
   </div>
@@ -232,10 +232,10 @@
     <div class="moment-modal-inner">
       <button class="moment-x" onclick="closeMoment()" aria-label="关闭">×</button>
       <div class="moment-modal-kicker" id="mmKicker">dynamic / detail</div>
-      <div class="moment-modal-author"><img src="/images/avatar.jpg" alt=""><div><strong><%= authorDisplayName %></strong><time class="moment-modal-date" id="mmDate"></time></div></div>
+      <div class="moment-modal-author"><img src="/images/avatar.jpg" alt="" loading="lazy" decoding="async"><div><strong><%= authorDisplayName %></strong><time class="moment-modal-date" id="mmDate"></time></div></div>
       <div class="moment-title-line" id="mmTitle" style="display:none"></div>
       <div class="moment-modal-text" id="mmText"></div>
-      <img class="moment-modal-img" id="mmImg" src="" alt="">
+      <img class="moment-modal-img" id="mmImg" src="" alt="" decoding="async">
       <div class="moment-modal-actions" id="mmActions"></div>
       <div class="moment-comments moment-modal-comments" id="mmComments" onclick="event.stopPropagation()"><div class="moment-comments-title">评论 / Comments</div></div>
     </div>

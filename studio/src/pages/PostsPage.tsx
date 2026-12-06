@@ -207,7 +207,7 @@ export function PostsPage() {
       const pubPath = `/images/posts/${safeName}`;
       stageFile(`source${pubPath}`, dataUrl, `文章插图 ${safeName}`, "binary");
       insertedMd.push(`![](${pubPath})`);
-      insertedHtml.push(`<img src="${dataUrl}" data-raw-src="${pubPath}" alt="" />`);
+      insertedHtml.push(`<img src="${dataUrl}" data-raw-src="${pubPath}" alt="" loading="lazy" decoding="async" />`);
     }
     if (sourceMode) {
       const snippet = `\n${insertedMd.join("\n\n")}\n`;

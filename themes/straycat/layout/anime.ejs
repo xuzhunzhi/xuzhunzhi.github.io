@@ -17,7 +17,7 @@
 %>
   <article class="watching-card <%= archived ? 'is-archived' : '' %>">
     <a class="watching-cover-link" href="<%= w.pageUrl||'#' %>" target="_blank" rel="noopener" aria-label="在萌娘百科查看 <%= w.title %>">
-      <% if(w.cover){ %><span class="watching-cover-backdrop" aria-hidden="true" style="background-image:url('<%= w.cover %>')"></span><img class="watching-cover" src="<%= w.cover %>" alt="<%= w.title %>" loading="lazy" decoding="async"><% } else { %><div class="watching-cover watching-cover-empty"><span>♪</span></div><% } %>
+      <% if(w.cover){ %><span class="watching-cover-backdrop" aria-hidden="true" data-bg="<%= w.cover %>"></span><img class="watching-cover" src="<%= w.cover %>" alt="<%= w.title %>" loading="lazy" decoding="async"><% } else { %><div class="watching-cover watching-cover-empty"><span>♪</span></div><% } %>
     </a>
     <button class="watching-body" onclick="openAnime(<%= i %>)">
       <span class="watching-title"><span class="watching-title-text"><%= w.title %></span></span>
@@ -44,7 +44,7 @@
   <% if(finishedAnime.length){ finishedGroups.forEach(function(group,gi){ if(group.name){ var first=group.items[0]; var seriesId='anime-series-'+gi; %>
     <article class="watching-card anime-collection-card">
       <a class="watching-cover-link anime-collection-cover-link" href="<%= first.pageUrl||'#' %>" target="_blank" rel="noopener" aria-label="在萌娘百科查看合集中的作品">
-        <% if(first.cover){ %><span class="watching-cover-backdrop" aria-hidden="true" style="background-image:url('<%= first.cover %>')"></span><% } %>
+        <% if(first.cover){ %><span class="watching-cover-backdrop" aria-hidden="true" data-bg="<%= first.cover %>"></span><% } %>
         <% var stackCovers=[], seenCovers={}; group.items.forEach(function(entry){ var c=String(entry.cover||''); if(c && !seenCovers[c]){ seenCovers[c]=1; stackCovers.push(entry); } }); if(stackCovers.length<3){ group.items.forEach(function(entry){ if(stackCovers.length<3 && stackCovers.indexOf(entry)<0) stackCovers.push(entry); }); } stackCovers=stackCovers.slice(0,3); %>
         <span class="anime-collection-stack"><% stackCovers.forEach(function(entry,si){ %><span class="anime-collection-stack-cover stack-<%= si %>"><% if(entry.cover){ %><img src="<%= entry.cover %>" alt="" loading="lazy" decoding="async"><% } else { %><span class="watching-cover-empty"><span>♪</span></span><% } %></span><% }); %></span>
       </a>
@@ -93,7 +93,7 @@ function animeProgress(w){if(w.status==='finished')return '看完于 '+(w.finish
 function openAnime(i){
   var w=ANIME_LIST[i];if(!w)return;
   var poster=document.getElementById('animeModalPoster');
-  poster.innerHTML=w.cover?'<span class="anime-modal-poster-backdrop" style="background-image:url(\''+escHtml(w.cover)+'\')"></span><img src="'+escHtml(w.cover)+'" alt="'+escHtml(w.title||'')+'">':'<div class="anime-modal-poster-empty">♪</div>';
+  poster.innerHTML=w.cover?'<span class="anime-modal-poster-backdrop" style="background-image:url(\''+escHtml(w.cover)+'\')"></span><img src="'+escHtml(w.cover)+'" alt="'+escHtml(w.title||'')+'" decoding="async">':'<div class="anime-modal-poster-empty">♪</div>';
   document.getElementById('animeModalTitle').textContent=w.title||'';
   document.getElementById('animeModalMeta').innerHTML='<span class="anime-modal-status">'+escHtml(animeStatus(w))+'</span><span class="anime-modal-format">'+escHtml(animeFormatLabel(w))+'</span><span>'+escHtml(animeProgress(w))+'</span>'+(w.status==='finished'&&w.rating?'<span class="anime-modal-rating">★ '+escHtml(w.rating)+'</span>':'');
   var noteBlock=document.getElementById('animeModalNoteBlock');noteBlock.style.display=w.note&&w.status==='finished'?'block':'none';document.getElementById('animeModalNote').textContent=w.note||'';
@@ -106,4 +106,17 @@ function closeAnime(){closeModal(document.getElementById('animeModal'));}
 function toggleAnimeSeries(id,button){var panel=document.getElementById(id);if(!panel)return;if(panel.hidden){panel.hidden=false;panel.classList.remove('is-closing');panel.classList.add('is-open');if(button){button.classList.add('is-open');var label=button.querySelector('[data-series-label]');if(label)label.textContent='点击收起系列作品';}}else{panel.classList.remove('is-open');panel.classList.add('is-closing');if(button){button.classList.remove('is-open');var label=button.querySelector('[data-series-label]');if(label)label.textContent='点击展开系列作品';}setTimeout(function(){panel.hidden=true;panel.classList.remove('is-closing');},360);}}
 function initAnimeMarquees(){document.querySelectorAll('.watching-title').forEach(function(title){var text=title.querySelector('.watching-title-text');if(!text)return;title.addEventListener('mouseenter',function(){var overflow=text.scrollWidth-title.clientWidth;if(overflow>2){title.style.setProperty('--title-overflow',overflow+'px');title.style.setProperty('--title-duration',Math.min(14,Math.max(5,4+overflow*.035))+'s');title.classList.add('is-scrolling');}});title.addEventListener('mouseleave',function(){title.classList.remove('is-scrolling');title.style.removeProperty('--title-overflow');title.style.removeProperty('--title-duration');});});}
 initAnimeMarquees();
+(function(){
+  var bgs=Array.prototype.slice.call(document.querySelectorAll('.watching-cover-backdrop[data-bg]'));
+  if(!bgs.length) return;
+  function loadBg(el){
+    var u=el.getAttribute('data-bg');
+    if(u){ el.style.backgroundImage="url('"+u.replace(/'/g,"\\'")+"')"; el.removeAttribute('data-bg'); }
+  }
+  if(typeof IntersectionObserver!=='function'){ bgs.forEach(loadBg); return; }
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(ent){ if(!ent.isIntersecting) return; io.unobserve(ent.target); loadBg(ent.target); });
+  },{rootMargin:'240px 0px'});
+  bgs.forEach(function(el){ io.observe(el); });
+})();
 </script>
