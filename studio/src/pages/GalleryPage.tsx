@@ -65,13 +65,18 @@ export function GalleryPage() {
           ? exif.DateTimeOriginal.slice(0, 10).replace(/:/g, "-")
           : todayDateStr();
       const { dataUrl, ext } = await compressImageAsWebp(f, 1800, 0.84);
+      const { dataUrl: thumbUrl, ext: thumbExt } = await compressImageAsWebp(f, 640, 0.76);
       const safeName = replaceImageExt(f.name, ext);
+      const thumbName = safeName.replace(/\.[^.]+$/, `.thumb.${thumbExt}`);
       const pubPath = `/images/${folder}/${safeName}`;
+      const thumbPath = `/images/${folder}/${thumbName}`;
       stageFile(`source${pubPath}`, dataUrl, `上传相册照片 ${safeName}`, "binary");
+      stageFile(`source${thumbPath}`, thumbUrl, `上传相册缩略图 ${thumbName}`, "binary");
       newPhotos.unshift({
         caption: f.name.replace(/\.[^.]+$/, ""),
         date: dateStr,
         src: pubPath,
+        thumb: thumbPath,
         exifSummary: exifParts.join(" · "),
       });
     }

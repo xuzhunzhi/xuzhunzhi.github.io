@@ -85,6 +85,7 @@ export interface GalleryPhoto {
   caption?: string;
   date?: string;
   src: string;
+  thumb?: string;
   previewData?: string;
   exifSummary?: string;
 }
