@@ -186,9 +186,10 @@ export function GalleryPage() {
                   {previewImgs.map((img, i) => (
                     <img
                       key={i}
-                      src={resolveBlogAssetUrl(img.src, staged, vault)}
+                      src={resolveBlogAssetUrl(img.thumb || img.src, staged, vault)}
                       alt=""
                       loading="lazy"
+                      decoding="async"
                     />
                   ))}
                 </div>
@@ -223,11 +224,11 @@ export function GalleryPage() {
                   </div>
                 ) : (
                   album.images.map((img, pIdx) => {
-                    const url = resolveBlogAssetUrl(img.src, staged, vault);
+                    const url = resolveBlogAssetUrl(img.thumb || img.src, staged, vault);
                     return (
                       <div key={pIdx} className="photo-card">
                         <div className="photo-thumb">
-                          <img src={url} alt={img.caption || ""} loading="lazy" />
+                          <img src={url} alt={img.caption || ""} loading="lazy" decoding="async" />
                         </div>
                         <div className="photo-card-meta">
                           <input
