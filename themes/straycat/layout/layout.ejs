@@ -74,7 +74,7 @@
         <a href="<%= url_for('/about/') %>" class="<%= activeNav === 'about' ? 'is-active' : '' %>">关于</a>
         <!-- SEARCH_SLOT: 预留站内搜索触发器挂载点（详见 docs/search-roadmap.md） -->
         <span class="nav-search-slot" id="navSearchSlot" data-search-slot="true" hidden></span>
-        <a class="nav-icon-link" href="<%= url_for('/rss.xml') %>" target="_blank" rel="noopener" title="RSS 订阅" aria-label="RSS 订阅">
+        <a class="nav-icon-link" href="<%= url_for('/rss.xml') %>" onclick="return openRssModal(event)" title="RSS 订阅" aria-label="RSS 订阅">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.4" fill="currentColor" stroke="none"/></svg>
         </a>
       </nav>
@@ -554,6 +554,74 @@
         }
       });
     })();
+  </script>
+  <div class="rss-modal" id="rssModal" role="dialog" aria-modal="true" aria-label="RSS 订阅" onclick="if(event.target===this)closeRssModal()">
+    <div class="rss-panel">
+      <button type="button" class="moment-x" onclick="closeRssModal()" aria-label="关闭">×</button>
+      <div class="rss-kicker">RSS / ATOM SUBSCRIPTION</div>
+      <h3 class="rss-title">订阅本站更新</h3>
+      <p class="rss-desc">将下方地址粘贴进 Folo、Inoreader、Feedly 或任意 RSS 阅读器，新文章与动态会自动送达。</p>
+      <%
+        var _feedBase = String(config.url || 'https://xuzhunzhi.github.io').replace(/\/+$/, '');
+        var _rssHref = _feedBase + '/rss.xml';
+        var _atomHref = _feedBase + '/atom.xml';
+        var _rssEnc = encodeURIComponent(_rssHref);
+      %>
+      <div class="rss-rows">
+        <div class="rss-row">
+          <span class="rss-row-label">RSS 2.0</span>
+          <input class="rss-row-input" type="text" readonly value="<%= _rssHref %>" onclick="this.select()">
+          <button type="button" class="rss-copy-btn" onclick="copyRssUrl('<%= _rssHref %>',this)">复制</button>
+        </div>
+        <div class="rss-row">
+          <span class="rss-row-label">Atom 1.0</span>
+          <input class="rss-row-input" type="text" readonly value="<%= _atomHref %>" onclick="this.select()">
+          <button type="button" class="rss-copy-btn" onclick="copyRssUrl('<%= _atomHref %>',this)">复制</button>
+        </div>
+      </div>
+      <div class="rss-readers">
+        <a href="https://app.follow.is/add?url=<%= _rssEnc %>" target="_blank" rel="noopener">Folo ↗</a>
+        <a href="https://www.inoreader.com/?add_feed=<%= _rssEnc %>" target="_blank" rel="noopener">Inoreader ↗</a>
+        <a href="https://feedly.com/i/subscription/feed/<%= _rssEnc %>" target="_blank" rel="noopener">Feedly ↗</a>
+        <a href="<%= url_for('/rss.xml') %>" target="_blank" rel="noopener" class="rss-preview-link">浏览器预览 ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function openRssModal(e){
+      if(e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1)) return true;
+      if(e) e.preventDefault();
+      var m = document.getElementById('rssModal');
+      if(!m) return true;
+      m.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      return false;
+    }
+    function closeRssModal(){
+      var m = document.getElementById('rssModal');
+      if(!m || !m.classList.contains('open')) return;
+      m.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+    function copyRssUrl(url, btn){
+      function done(){
+        if(!btn) return;
+        var orig = btn.dataset.orig || btn.textContent;
+        btn.dataset.orig = orig;
+        btn.textContent = '已复制 ✓';
+        btn.classList.add('is-copied');
+        setTimeout(function(){ btn.textContent = orig; btn.classList.remove('is-copied'); }, 1800);
+      }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(url).then(done, function(){
+          var ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done();
+        });
+      } else {
+        var ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done();
+      }
+    }
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeRssModal(); });
   </script>
   <script src="<%= url_for('/js/search.js') %>" defer></script>
 </body>
