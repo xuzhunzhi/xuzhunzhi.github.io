@@ -232,15 +232,124 @@ export function PostsPage() {
     showToast(`已压缩为 WebP 并插入 ${imgFiles.length} 张图片`);
   };
 
+  const looksLikeMarkdown = (text: string) =>
+    /(^|\n)\s*(#{1,4}\s+|>\s+|[-*+]\s+|\d+\.\s+|---+\s*$|```)/m.test(text) ||
+    /\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]]+\]\([^)]+\)/.test(text);
+
   const handlePasteImage = async (e: React.ClipboardEvent) => {
     const items = Array.from(e.clipboardData.items || []);
     const imgFiles = items
       .filter((it) => it.type.startsWith("image/"))
       .map((it) => it.getAsFile())
       .filter((f): f is File => Boolean(f));
-    if (!imgFiles.length) return;
-    e.preventDefault();
-    await insertPostImages(imgFiles);
+    if (imgFiles.length) {
+      e.preventDefault();
+      await insertPostImages(imgFiles);
+      return;
+    }
+    if (!sourceMode && wysiwygRef.current) {
+      const plain = e.clipboardData.getData("text/plain") || "";
+      if (plain && looksLikeMarkdown(plain)) {
+        e.preventDefault();
+        const rendered = markdownToHtml(plain, resolveUrl);
+        document.execCommand("insertHTML", false, rendered);
+        setDraftTick((n) => n + 1);
+        showToast("已自动渲染粘贴的 Markdown");
+      }
+    }
+  };
+
+  const applyInlineMarkdownAtCursor = () => {
+    const root = wysiwygRef.current;
+    const sel = window.getSelection();
+    if (!root || !sel || !sel.isCollapsed || !sel.anchorNode) return;
+    const node = sel.anchorNode;
+    if (node.nodeType !== Node.TEXT_NODE) return;
+    const parentEl = node.parentElement;
+    if (!parentEl || !root.contains(parentEl) || parentEl.closest("code, pre")) return;
+
+    const textNode = node as Text;
+    const offset = sel.anchorOffset;
+    const before = textNode.data.slice(0, offset);
+    const after = textNode.data.slice(offset);
+
+    const rules: Array<{ re: RegExp; make: (m: RegExpMatchArray) => HTMLElement }> = [
+      {
+        re: /\*\*([^*\n]+)\*\*$/,
+        make: (m) => {
+          const el = document.createElement("strong");
+          el.textContent = m[1];
+          return el;
+        },
+      },
+      {
+        re: /~~([^~\n]+)~~$/,
+        make: (m) => {
+          const el = document.createElement("del");
+          el.textContent = m[1];
+          return el;
+        },
+      },
+      {
+        re: /`([^`\n]+)`$/,
+        make: (m) => {
+          const el = document.createElement("code");
+          el.textContent = m[1];
+          return el;
+        },
+      },
+      {
+        re: /\[([^\]\n]+)\]\(([^)\s]+)\)$/,
+        make: (m) => {
+          const el = document.createElement("a");
+          el.href = m[2];
+          el.textContent = m[1];
+          return el;
+        },
+      },
+      {
+        re: /(?:^|[^*])\*([^*\n]+)\*$/,
+        make: (m) => {
+          const el = document.createElement("em");
+          el.textContent = m[1];
+          return el;
+        },
+      },
+    ];
+
+    for (const rule of rules) {
+      const m = before.match(rule.re);
+      if (!m) continue;
+      let matchText = m[0];
+      let prefixLen = before.length - matchText.length;
+      if (rule.re.source.startsWith("(?:^|[^*])") && matchText.length > 0 && !matchText.startsWith("*")) {
+        prefixLen += 1;
+        matchText = matchText.slice(1);
+      }
+      const prefix = before.slice(0, prefixLen);
+      const el = rule.make(m);
+      const trail = document.createTextNode(after ? after : "\u200B");
+      const frag = document.createDocumentFragment();
+      if (prefix) frag.appendChild(document.createTextNode(prefix));
+      frag.appendChild(el);
+      frag.appendChild(trail);
+      textNode.parentNode?.replaceChild(frag, textNode);
+
+      const range = document.createRange();
+      range.setStart(trail, after ? 0 : 1);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      break;
+    }
+  };
+
+  const handleWysiwygInput = (e: React.FormEvent<HTMLDivElement>) => {
+    const native = e.nativeEvent as InputEvent;
+    if (!native?.isComposing) {
+      applyInlineMarkdownAtCursor();
+    }
+    setDraftTick((n) => n + 1);
   };
 
   const handleDragOverEditor = (e: React.DragEvent) => {
@@ -272,7 +381,7 @@ export function PostsPage() {
     if (e.key === " ") {
       const sel = window.getSelection();
       if (!sel || !sel.anchorNode) return;
-      const text = sel.anchorNode.textContent || "";
+      const text = (sel.anchorNode.textContent || "").trim();
       const map: Record<string, string> = { "#": "H1", "##": "H2", "###": "H3", ">": "BLOCKQUOTE" };
       if (map[text]) {
         e.preventDefault();
@@ -282,6 +391,27 @@ export function PostsPage() {
         e.preventDefault();
         sel.anchorNode.textContent = "";
         document.execCommand("insertUnorderedList");
+      } else if (text === "1.") {
+        e.preventDefault();
+        sel.anchorNode.textContent = "";
+        document.execCommand("insertOrderedList");
+      }
+      return;
+    }
+    if (e.key === "Enter") {
+      const sel = window.getSelection();
+      if (!sel || !sel.anchorNode) return;
+      const text = (sel.anchorNode.textContent || "").trim();
+      if (/^(---|\*\*\*|___)$/.test(text)) {
+        e.preventDefault();
+        sel.anchorNode.textContent = "";
+        document.execCommand("insertHTML", false, "<hr /><p><br /></p>");
+        setDraftTick((n) => n + 1);
+      } else if (/^```[a-zA-Z0-9_-]*$/.test(text)) {
+        e.preventDefault();
+        sel.anchorNode.textContent = "";
+        document.execCommand("insertHTML", false, "<pre><code><br /></code></pre><p><br /></p>");
+        setDraftTick((n) => n + 1);
       }
     }
   };
@@ -469,7 +599,7 @@ export function PostsPage() {
                     className="wysiwyg-surface"
                     contentEditable
                     suppressContentEditableWarning
-                    onInput={() => setDraftTick((n) => n + 1)}
+                    onInput={handleWysiwygInput}
                     onKeyDown={handleWysiwygKeyDown}
                     onPaste={handlePasteImage}
                   />

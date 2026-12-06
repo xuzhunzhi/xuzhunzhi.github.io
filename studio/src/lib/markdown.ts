@@ -128,6 +128,11 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
       out.push(`<blockquote>${inlineMdToHtml(line.slice(2), resolveUrl)}</blockquote>`);
       continue;
     }
+    if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) {
+      closeList();
+      out.push("<hr />");
+      continue;
+    }
     const li = line.match(/^[-*]\s+(.*)$/);
     if (li) {
       if (!inList) {
@@ -149,7 +154,7 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
 
 function serializeInlineNode(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
-    return (node.textContent || "").replace(/\u00A0/g, " ");
+    return (node.textContent || "").replace(/\u00A0/g, " ").replace(/\u200B/g, "");
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return "";
   const el = node as HTMLElement;
@@ -158,7 +163,8 @@ function serializeInlineNode(node: Node): string {
   if (tag === "br") return "\n";
   if (tag === "strong" || tag === "b") return children.trim() ? `**${children}**` : "";
   if (tag === "em" || tag === "i") return children.trim() ? `*${children}*` : "";
-  if (tag === "code") return `\`${el.textContent || ""}\``;
+  if (tag === "del" || tag === "s") return children.trim() ? `~~${children}~~` : "";
+  if (tag === "code") return `\`${(el.textContent || "").replace(/\u200B/g, "")}\``;
   if (tag === "a") return `[${children}](${el.getAttribute("href") || ""})`;
   if (tag === "img") {
     const src = el.getAttribute("data-raw-src") || el.getAttribute("src") || "";
@@ -185,10 +191,15 @@ export function htmlToMarkdown(root: HTMLElement): string {
     else if (tag === "blockquote") blocks.push(`> ${serializeInlineNode(el).trim()}`);
     else if (tag === "hr") blocks.push("---");
     else if (tag === "pre") blocks.push(`\`\`\`\n${el.textContent || ""}\n\`\`\``);
-    else if (tag === "ul" || tag === "ol") {
+    else if (tag === "ul") {
       const items = Array.from(el.querySelectorAll(":scope > li"))
         .map((li) => `- ${serializeInlineNode(li).trim()}`)
         .filter((s) => s !== "-");
+      if (items.length) blocks.push(items.join("\n"));
+    } else if (tag === "ol") {
+      const items = Array.from(el.querySelectorAll(":scope > li"))
+        .map((li, idx) => `${idx + 1}. ${serializeInlineNode(li).trim()}`)
+        .filter((s) => !/^\d+\.$/.test(s));
       if (items.length) blocks.push(items.join("\n"));
     } else {
       const text = serializeInlineNode(el).replace(/\n+$/, "").trim();
