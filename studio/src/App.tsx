@@ -197,6 +197,7 @@ function StudioShell() {
         {tab === "settings" && <SettingsPage />}
       </main>
 
+      <div className="mobile-dock-fade" aria-hidden="true" />
       <nav className="mobile-dock" aria-label="移动端导航">
         {NAV_ITEMS.map((item) => (
           <button

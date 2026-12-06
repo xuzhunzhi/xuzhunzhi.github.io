@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "ZCOOL XiaoWei";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/zcool-xiaowei-brand.woff2") format("woff2");
+}
+
 :root {
   color-scheme: dark;
   --bg: #0a0a08;
@@ -14,13 +22,15 @@
   --sage: #7ea888;
   --r-xs: 3px;
   --r-sm: 5px;
-  --font-serif: "Cormorant Garamond", "STSong", "Songti SC", Georgia, serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-serif: "Cormorant Garamond", Georgia, "Songti SC", "STSong", serif;
+  --font-brand: "ZCOOL XiaoWei", "Cormorant Garamond", "Songti SC", "STSong", serif;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "DM Mono", "SF Mono", Consolas, "Courier New", monospace;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
+button, input, textarea, select { font-family: inherit; }
 button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
 html, body, #root { min-height: 100%; background: var(--bg); color: var(--text-p); font-family: var(--font-sans); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 @media (min-width: 761px) and (pointer: fine) {
@@ -46,10 +56,10 @@ html, body, #root { min-height: 100%; background: var(--bg); color: var(--text-p
 .brand-btn {
   display: inline-flex; align-items: baseline; gap: 8px;
   background: transparent; border: 0; cursor: pointer;
-  font-family: var(--font-serif); font-size: 19px; font-weight: 400; color: var(--text-p);
+  font-family: var(--font-brand); font-size: 19px; font-weight: 400; color: var(--text-p);
   letter-spacing: 0.04em; transition: color 0.16s, opacity 0.16s;
 }
-.brand-btn em { font-style: italic; color: var(--accent); font-size: 16px; transition: color 0.16s; }
+.brand-btn em { font-family: var(--font-serif); font-style: italic; color: var(--accent); font-size: 17px; transition: color 0.16s; }
 .brand-btn:hover { color: #fff; }
 .brand-btn:hover em { color: var(--accent-bright); }
 .status-pill {
@@ -822,7 +832,7 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
 }
 
 /* Mobile Floating Dock (hidden on desktop) */
-.mobile-dock { display: none; }
+.mobile-dock, .mobile-dock-fade { display: none; }
 
 /* Tablet / Half-Screen Desktop Responsive Layout */
 @media (max-width: 1040px) {
@@ -854,6 +864,27 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
   }
   .status-pill { display: none; }
   .nav-tabs { display: none; }
+  .mobile-dock-fade {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(106px + env(safe-area-inset-bottom, 0px));
+    z-index: 48;
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      rgba(10, 10, 8, 0.96) 0%,
+      rgba(10, 10, 8, 0.78) 46%,
+      rgba(10, 10, 8, 0.28) 76%,
+      transparent 100%
+    );
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    mask-image: linear-gradient(to top, black 55%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, black 55%, transparent 100%);
+  }
   .mobile-dock {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
