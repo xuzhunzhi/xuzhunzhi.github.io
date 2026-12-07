@@ -1060,6 +1060,29 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
   text-align: right;
   user-select: none;
 }
+.update-progress-wrap {
+  width: 100%;
+  max-width: 380px;
+}
+.update-progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.update-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+  transition: width 0.16s ease;
+}
+.update-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-m);
+}
 
 /* Floating Dirty Save Bar on Settings */
 .settings-dirty-bar {

@@ -3,6 +3,7 @@ use tauri::Manager;
 
 mod github;
 mod moegirl;
+mod updater;
 mod vault;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -31,6 +32,7 @@ pub fn run() {
             github::github_push_atomic,
             github::github_latest_deploy,
             github::github_latest_release,
+            updater::download_studio_update,
             moegirl::moegirl_fetch,
         ])
         .run(tauri::generate_context!())

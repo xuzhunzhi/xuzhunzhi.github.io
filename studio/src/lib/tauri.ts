@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { VaultConfig } from "../types/blog";
@@ -95,6 +96,23 @@ export async function getStudioVersion(): Promise<string> {
 
 export const moegirlFetch = (query: string) =>
   invoke<MoegirlResult>("moegirl_fetch", { query });
+
+export interface UpdateDownloadProgress {
+  downloaded: number;
+  total: number;
+  percent: number;
+}
+
+export interface UpdateDownloadResult {
+  path: string;
+  launched: boolean;
+}
+
+export const downloadStudioUpdate = (url: string, filename: string) =>
+  invoke<UpdateDownloadResult>("download_studio_update", { url, filename });
+
+export const onUpdateDownloadProgress = (cb: (p: UpdateDownloadProgress) => void): Promise<UnlistenFn> =>
+  listen<UpdateDownloadProgress>("update-download-progress", (e) => cb(e.payload));
 
 export async function openExternalUrl(url: string): Promise<void> {
   try {

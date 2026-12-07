@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
-import { getStudioVersion, githubLatestRelease, openExternalUrl, type StudioReleaseInfo } from "../lib/tauri";
+import {
+  downloadStudioUpdate,
+  getStudioVersion,
+  githubLatestRelease,
+  onUpdateDownloadProgress,
+  openExternalUrl,
+  type StudioReleaseInfo,
+  type UpdateDownloadProgress,
+} from "../lib/tauri";
 import {
   getAppLockEnabled,
   getBiometricStatus,
@@ -46,7 +54,47 @@ export function SettingsPage() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [latestRel, setLatestRel] = useState<StudioReleaseInfo | null>(null);
   const [updateMsg, setUpdateMsg] = useState<string>("");
+  const [downloadingUpdate, setDownloadingUpdate] = useState(false);
+  const [dlProgress, setDlProgress] = useState<UpdateDownloadProgress | null>(null);
+  const [downloadedApkPath, setDownloadedApkPath] = useState<string>("");
   const isAndroid = /Android/i.test(navigator.userAgent || "");
+
+  const fmtMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+  const triggerAndroidInstall = (apkPath: string) => {
+    const bridge = (window as unknown as { AndroidUpdater?: { installApk?: (p: string) => string } }).AndroidUpdater;
+    if (!bridge?.installApk) return "NO_BRIDGE";
+    return bridge.installApk(apkPath);
+  };
+
+  const handleInAppUpdate = async (url: string, filename: string) => {
+    if (downloadingUpdate) return;
+    setDownloadingUpdate(true);
+    setDlProgress({ downloaded: 0, total: 0, percent: 0 });
+    let unlisten: (() => void) | null = null;
+    try {
+      unlisten = await onUpdateDownloadProgress((p) => setDlProgress(p));
+      const res = await downloadStudioUpdate(url, filename);
+      if (isAndroid) {
+        setDownloadedApkPath(res.path);
+        const status = triggerAndroidInstall(res.path);
+        if (status === "OK") {
+          showToast("安装包已下载，正在打开系统安装界面…");
+        } else if (status === "NEED_PERMISSION") {
+          showToast("请先开启「允许安装未知应用」权限，返回后点击「安装已下载 APK」", false, 5500);
+        } else {
+          showToast("安装包已下载完成，如未自动弹出安装请改用浏览器下载", true, 5000);
+        }
+      } else {
+        showToast(res.launched ? "安装包已下载并启动 Windows 安装向导" : `已下载至 ${res.path}`);
+      }
+    } catch (err) {
+      showToast(`下载更新失败：${String(err)}`, true, 5000);
+    } finally {
+      if (unlisten) unlisten();
+      setDownloadingUpdate(false);
+    }
+  };
   const [bioAppLock, setBioAppLock] = useState<boolean>(() => getAppLockEnabled());
   const [bioPushGuard, setBioPushGuard] = useState<boolean>(() => getPushGuardEnabled());
   const [bioBusy, setBioBusy] = useState<boolean>(false);
@@ -755,36 +803,104 @@ export function SettingsPage() {
           </div>
 
           {latestRel && (
-            <div className="settings-row" style={{ alignItems: "center" }}>
-              <span className="settings-k">最新 Release</span>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                {isAndroid && latestRel.apk_url && (
+            <div className="settings-row" style={{ alignItems: "flex-start" }}>
+              <span className="settings-k" style={{ paddingTop: 5 }}>最新 Release</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  {isAndroid && latestRel.apk_url && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-pub"
+                        style={{ padding: "5px 12px", fontSize: 12 }}
+                        disabled={downloadingUpdate}
+                        onClick={() =>
+                          handleInAppUpdate(
+                            latestRel.apk_url!,
+                            latestRel.apk_name || `straycat-studio-${latestRel.tag_name}.apk`
+                          )
+                        }
+                      >
+                        {downloadingUpdate
+                          ? `下载中 ${dlProgress?.percent ?? 0}%…`
+                          : "应用内下载并安装 APK"}
+                      </button>
+                      {downloadedApkPath && !downloadingUpdate && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          style={{ padding: "5px 12px", fontSize: 12 }}
+                          onClick={() => {
+                            const status = triggerAndroidInstall(downloadedApkPath);
+                            if (status === "NEED_PERMISSION") {
+                              showToast("请先在系统设置中允许 Studio 安装更新", false, 4500);
+                            } else if (status !== "OK") {
+                              showToast(`拉起安装失败（${status}）`, true);
+                            }
+                          }}
+                        >
+                          安装已下载 APK
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-text"
+                        onClick={() => openExternalUrl(latestRel.apk_url!)}
+                      >
+                        浏览器下载 ↗
+                      </button>
+                    </>
+                  )}
+                  {!isAndroid && latestRel.msi_url && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-pub"
+                        style={{ padding: "5px 12px", fontSize: 12 }}
+                        disabled={downloadingUpdate}
+                        onClick={() =>
+                          handleInAppUpdate(
+                            latestRel.msi_url!,
+                            latestRel.msi_name || `Straycat.Studio_${latestRel.tag_name}.msi`
+                          )
+                        }
+                      >
+                        {downloadingUpdate
+                          ? `下载中 ${dlProgress?.percent ?? 0}%…`
+                          : "应用内下载并安装 MSI"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-text"
+                        onClick={() => openExternalUrl(latestRel.msi_url!)}
+                      >
+                        浏览器下载 ↗
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
-                    className="btn btn-pub"
-                    style={{ padding: "5px 12px", fontSize: 12 }}
-                    onClick={() => openExternalUrl(latestRel.apk_url!)}
+                    className="btn-text"
+                    onClick={() => openExternalUrl(latestRel.html_url)}
                   >
-                    下载 Android APK ↗
+                    查看 Release 详情 ↗
                   </button>
+                </div>
+
+                {(downloadingUpdate || (dlProgress && dlProgress.percent === 100)) && dlProgress && (
+                  <div className="update-progress-wrap">
+                    <div className="update-progress-track">
+                      <div className="update-progress-fill" style={{ width: `${dlProgress.percent}%` }} />
+                    </div>
+                    <div className="update-progress-meta">
+                      <span>{dlProgress.percent}%</span>
+                      <span>
+                        {fmtMb(dlProgress.downloaded)}
+                        {dlProgress.total > 0 ? ` / ${fmtMb(dlProgress.total)}` : ""}
+                      </span>
+                    </div>
+                  </div>
                 )}
-                {!isAndroid && latestRel.msi_url && (
-                  <button
-                    type="button"
-                    className="btn btn-pub"
-                    style={{ padding: "5px 12px", fontSize: 12 }}
-                    onClick={() => openExternalUrl(latestRel.msi_url!)}
-                  >
-                    下载 Windows MSI ↗
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn-text"
-                  onClick={() => openExternalUrl(latestRel.html_url)}
-                >
-                  查看 Release 详情 ↗
-                </button>
               </div>
             </div>
           )}
