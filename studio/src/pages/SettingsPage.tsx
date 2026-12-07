@@ -265,83 +265,11 @@ export function SettingsPage() {
           </h1>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          {isDirty && (
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, color: "var(--accent)" }}>
-              ● 有未保存修改
-            </span>
-          )}
-          <button
-            type="button"
-            className="btn btn-ghost"
-            style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}
-            disabled={checkingUpdate}
-            onClick={handleCheckUpdate}
-          >
-            {checkingUpdate ? "检查中…" : `v${appVer} · 检查更新`}
-          </button>
-          <button type="button" className="btn btn-pub" onClick={handleSaveAll}>
+          <button type="button" className={isDirty ? "btn btn-pub" : "btn btn-ghost"} disabled={!isDirty} onClick={handleSaveAll}>
             保存全部配置
           </button>
         </div>
       </div>
-
-      {(updateMsg || latestRel) && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 10,
-            padding: "12px 16px",
-            marginBottom: 22,
-            border: `1px solid ${latestRel && isRemoteNewer(latestRel.tag_name, appVer) ? "var(--border-accent)" : "var(--border)"}`,
-            borderRadius: "var(--r-sm)",
-            background: latestRel && isRemoteNewer(latestRel.tag_name, appVer) ? "rgba(212, 162, 78, 0.08)" : "var(--surface)",
-          }}
-        >
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 12,
-              color: latestRel && isRemoteNewer(latestRel.tag_name, appVer) ? "var(--accent)" : "var(--text-m)",
-            }}
-          >
-            {updateMsg || `最新版本 ${latestRel?.tag_name}`}
-          </span>
-          {latestRel && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {!isAndroid && latestRel.msi_url && (
-                <button
-                  type="button"
-                  className="btn btn-pub"
-                  style={{ padding: "5px 11px", fontSize: 12 }}
-                  onClick={() => openExternalUrl(latestRel.msi_url!)}
-                >
-                  下载 Windows MSI ↗
-                </button>
-              )}
-              {isAndroid && latestRel.apk_url && (
-                <button
-                  type="button"
-                  className="btn btn-pub"
-                  style={{ padding: "5px 11px", fontSize: 12 }}
-                  onClick={() => openExternalUrl(latestRel.apk_url!)}
-                >
-                  下载 Android APK ↗
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn-text"
-                onClick={() => openExternalUrl(latestRel.html_url)}
-              >
-                Release 详情 ↗
-              </button>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* 01 · 站点刊头 */}
       <section className="settings-sec">
@@ -763,12 +691,12 @@ export function SettingsPage() {
         )}
       </section>
 
-      {/* 05 · 应用版本与更新 */}
+      {/* 05 · 应用与安全 */}
       <section className="settings-sec">
         <div className="settings-sec-hd" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-            <span className="settings-sec-eyebrow">05 · STUDIO UPDATES</span>
-            <span className="settings-sec-title">应用版本与更新</span>
+            <span className="settings-sec-eyebrow">05 · STUDIO & SECURITY</span>
+            <span className="settings-sec-title">应用与安全</span>
           </div>
           <button
             type="button"

@@ -1279,9 +1279,6 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
                       if (files.length) await insertPostImages(files);
                     }}
                   />
-                  <button type="button" className="btn-text" onClick={() => postImgInputRef.current?.click()}>
-                    插图
-                  </button>
                   {!activePost.isDraft && (
                     <>
                       <button
