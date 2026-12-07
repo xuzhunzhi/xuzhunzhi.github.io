@@ -525,6 +525,42 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
 .wysiwyg-surface code { font-family: var(--font-mono); background: rgba(212, 162, 78, 0.08); border: 1px solid rgba(212, 162, 78, 0.2); color: var(--accent); padding: 1px 4px; border-radius: 3px; font-size: 12.5px; }
 .wysiwyg-surface img { max-width: 100%; border-radius: var(--r-xs); border: 1px solid var(--border); margin: 10px 0; display: block; }
 .wysiwyg-surface hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
+.wysiwyg-surface table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 13.5px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  display: block;
+  overflow-x: auto;
+}
+.wysiwyg-surface thead, .wysiwyg-surface tbody { display: table; width: 100%; table-layout: fixed; min-width: 320px; }
+.wysiwyg-surface th, .wysiwyg-surface td {
+  border: 1px solid var(--border);
+  padding: 8px 11px;
+  text-align: left;
+  vertical-align: top;
+  word-break: break-word;
+}
+.wysiwyg-surface th {
+  background: rgba(212, 162, 78, 0.08);
+  color: var(--accent-bright);
+  font-weight: 600;
+}
+.wysiwyg-surface td:focus, .wysiwyg-surface th:focus {
+  outline: 1px solid var(--accent);
+}
+.wysiwyg-surface li.task-item {
+  list-style: none;
+  margin-left: -18px;
+}
+.wysiwyg-surface li.task-item input[type="checkbox"] {
+  accent-color: var(--accent);
+  margin-right: 6px;
+  vertical-align: middle;
+  cursor: pointer;
+}
 
 /* Moments Zero-Shift Composer */
 .moment-composer {

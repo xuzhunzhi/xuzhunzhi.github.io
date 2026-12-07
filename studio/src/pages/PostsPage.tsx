@@ -483,7 +483,7 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
   };
 
   const looksLikeMarkdown = (text: string) =>
-    /(^|\n)\s*(#{1,4}\s+|>\s+|[-*+]\s+|\d+\.\s+|---+\s*$|```)/m.test(text) ||
+    /(^|\n)\s*(#{1,6}\s+|>\s+|[-*+]\s+|\d+\.\s+|---+\s*$|```|\|?\s*:?-{3,}:?\s*\|)/m.test(text) ||
     /\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]]+\]\([^)]+\)/.test(text);
 
   const handlePasteImage = async (e: React.ClipboardEvent) => {
@@ -691,9 +691,11 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
         strikeThrough: ["~~", "~~", "删除线"],
         insertUnorderedList: ["- ", "", "列表项"],
         insertOrderedList: ["1. ", "", "列表项"],
+        taskList: ["- [ ] ", "", "待办事项"],
         blockquote: ["> ", "", "引用内容"],
         inlineCode: ["`", "`", "code"],
         codeBlock: ["```\n", "\n```", ""],
+        table: ["\n| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |\n", "", ""],
         hr: ["\n---\n", "", ""],
       };
       const entry = map[cmd];
@@ -709,6 +711,18 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
       document.execCommand("insertHTML", false, `<code>${txt.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>\u200B`);
     } else if (cmd === "codeBlock") {
       document.execCommand("insertHTML", false, "<pre><code><br /></code></pre><p><br /></p>");
+    } else if (cmd === "table") {
+      document.execCommand(
+        "insertHTML",
+        false,
+        "<table><thead><tr><th>列 1</th><th>列 2</th><th>列 3</th></tr></thead><tbody><tr><td>内容</td><td>内容</td><td>内容</td></tr></tbody></table><p><br /></p>"
+      );
+    } else if (cmd === "taskList") {
+      document.execCommand(
+        "insertHTML",
+        false,
+        '<ul><li class="task-item"><input type="checkbox" /> 待办事项</li></ul>'
+      );
     } else if (cmd === "hr") {
       document.execCommand("insertHTML", false, "<hr /><p><br /></p>");
     } else if (cmd === "blockquote") {
@@ -952,17 +966,56 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
       execWysiwygCmd("link");
       return;
     }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === "t") {
+      e.preventDefault();
+      execWysiwygCmd("table");
+      return;
+    }
 
-    // Tab / Shift+Tab 切换列表层级（非列表插入两空格，不跳出编辑框）
+    // Tab / Shift+Tab：表格内切格（末格自动加行）、列表内缩进、正文插两空格
     if (e.key === "Tab") {
       e.preventDefault();
       const sel = window.getSelection();
-      const li = sel?.anchorNode
-        ? (sel.anchorNode.nodeType === Node.ELEMENT_NODE
-            ? (sel.anchorNode as HTMLElement)
-            : sel.anchorNode.parentElement
-          )?.closest("li")
+      const anchorEl = sel?.anchorNode
+        ? sel.anchorNode.nodeType === Node.ELEMENT_NODE
+          ? (sel.anchorNode as HTMLElement)
+          : sel.anchorNode.parentElement
         : null;
+      const cell = anchorEl?.closest("td, th") as HTMLElement | null;
+      const table = cell?.closest("table") as HTMLTableElement | null;
+      if (cell && table) {
+        const allCells = Array.from(table.querySelectorAll("th, td")) as HTMLElement[];
+        const idx = allCells.indexOf(cell);
+        const targetCell = e.shiftKey ? allCells[idx - 1] : allCells[idx + 1];
+        if (targetCell) {
+          const r = document.createRange();
+          r.selectNodeContents(targetCell);
+          sel?.removeAllRanges();
+          sel?.addRange(r);
+        } else if (!e.shiftKey) {
+          // At last cell: append a new row automatically
+          const tbody = table.querySelector("tbody") || table;
+          const colCount = cell.parentElement?.children.length || 3;
+          const newTr = document.createElement("tr");
+          for (let c = 0; c < colCount; c++) {
+            const td = document.createElement("td");
+            td.innerHTML = "<br />";
+            newTr.appendChild(td);
+          }
+          tbody.appendChild(newTr);
+          const firstTd = newTr.firstElementChild as HTMLElement | null;
+          if (firstTd) {
+            const r = document.createRange();
+            r.selectNodeContents(firstTd);
+            r.collapse(true);
+            sel?.removeAllRanges();
+            sel?.addRange(r);
+          }
+        }
+        setDraftTick((n) => n + 1);
+        return;
+      }
+      const li = anchorEl?.closest("li");
       if (li) {
         document.execCommand(e.shiftKey ? "outdent" : "indent");
       } else if (!e.shiftKey) {
@@ -1443,6 +1496,7 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
                 <div className="editor-qb-group">
                   <button type="button" className="editor-qb-btn" title="无序列表 (Ctrl+Shift+])" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("insertUnorderedList")}>• 列表</button>
                   <button type="button" className="editor-qb-btn" title="有序列表 (Ctrl+Shift+[)" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("insertOrderedList")}>1. 列表</button>
+                  <button type="button" className="editor-qb-btn" title="待办任务列表" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("taskList")}>☑ 待办</button>
                   <button type="button" className="editor-qb-btn" title="增加缩进 (Tab)" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("indent")}>→|</button>
                   <button type="button" className="editor-qb-btn" title="减少缩进 (Shift+Tab)" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("outdent")}>|←</button>
                 </div>
@@ -1450,6 +1504,7 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
                 <div className="editor-qb-group">
                   <button type="button" className="editor-qb-btn" title="引用块 (Ctrl+Shift+Q)" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("blockquote")}>引用</button>
                   <button type="button" className="editor-qb-btn mono" title="代码块 (Ctrl+Shift+K)" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("codeBlock")}>{"</>"}</button>
+                  <button type="button" className="editor-qb-btn" title="插入表格 (Ctrl+T，表格内按 Tab 切格/加行)" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("table")}>表格</button>
                   <button type="button" className="editor-qb-btn" title="分割线 (--- + Enter)" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("hr")}>—</button>
                   <button type="button" className="editor-qb-btn" title="插入链接 (Ctrl+K)" onMouseDown={(e) => e.preventDefault()} onClick={() => execWysiwygCmd("link")}>链接</button>
                   <button type="button" className="editor-qb-btn" title="插入图片" onMouseDown={(e) => e.preventDefault()} onClick={() => postImgInputRef.current?.click()}>插图</button>
@@ -1486,6 +1541,15 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
                     suppressContentEditableWarning
                     onInput={handleWysiwygInput}
                     onKeyDown={handleWysiwygKeyDown}
+                    onClick={(e) => {
+                      const target = e.target as HTMLElement;
+                      if (target.tagName === "INPUT" && (target as HTMLInputElement).type === "checkbox") {
+                        const cb = target as HTMLInputElement;
+                        if (cb.checked) cb.setAttribute("checked", "checked");
+                        else cb.removeAttribute("checked");
+                        setDraftTick((n) => n + 1);
+                      }
+                    }}
                     onPaste={handlePasteImage}
                   />
                 )}

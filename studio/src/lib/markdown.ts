@@ -98,10 +98,49 @@ function inlineMdToHtml(line: string, resolveUrl: (u: string) => string): string
   return out;
 }
 
+function splitTableRow(line: string): string[] {
+  let s = line.trim();
+  if (s.startsWith("|")) s = s.slice(1);
+  if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+  const cells: string[] = [];
+  let buf = "";
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "\\" && s[i + 1] === "|") {
+      buf += "|";
+      i++;
+    } else if (s[i] === "|") {
+      cells.push(buf.trim());
+      buf = "";
+    } else {
+      buf += s[i];
+    }
+  }
+  cells.push(buf.trim());
+  return cells;
+}
+
+function isTableSeparator(line: string): boolean {
+  const s = line.trim();
+  if (!s.includes("|") && !/^:?-{3,}:?$/.test(s)) return false;
+  const cells = splitTableRow(s);
+  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c.trim()));
+}
+
+function parseTableAlignments(line: string): Array<"left" | "center" | "right" | ""> {
+  return splitTableRow(line).map((c) => {
+    const t = c.trim();
+    if (t.startsWith(":") && t.endsWith(":")) return "center";
+    if (t.endsWith(":")) return "right";
+    if (t.startsWith(":")) return "left";
+    return "";
+  });
+}
+
 export function markdownToHtml(md: string, resolveUrl: (u: string) => string): string {
   const lines = (md || "").replace(/\r\n/g, "\n").split("\n");
   const out: string[] = [];
   let inCode = false;
+  let codeLang = "";
   let codeBuf: string[] = [];
   let listType: "ul" | "ol" | null = null;
 
@@ -112,15 +151,20 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
     }
   };
 
-  for (const rawLine of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
     if (rawLine.trim().startsWith("```")) {
       closeList();
       if (!inCode) {
         inCode = true;
+        codeLang = rawLine.trim().slice(3).trim();
         codeBuf = [];
       } else {
-        out.push(`<pre><code>${escHtml(codeBuf.join("\n"))}</code></pre>`);
+        const langAttr = codeLang ? ` data-lang="${escHtml(codeLang)}"` : "";
+        const clsAttr = codeLang ? ` class="language-${escHtml(codeLang)}"` : "";
+        out.push(`<pre${langAttr}><code${clsAttr}>${escHtml(codeBuf.join("\n"))}</code></pre>`);
         inCode = false;
+        codeLang = "";
       }
       continue;
     }
@@ -131,6 +175,36 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
     const line = rawLine;
     if (!line.trim()) {
       closeList();
+      continue;
+    }
+    // GFM Table: header row + separator row + optional body rows
+    if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      closeList();
+      const headers = splitTableRow(line);
+      const aligns = parseTableAlignments(lines[i + 1]);
+      const colCount = Math.max(headers.length, aligns.length);
+      const bodyRows: string[][] = [];
+      let j = i + 2;
+      while (j < lines.length && lines[j].trim() && lines[j].includes("|")) {
+        bodyRows.push(splitTableRow(lines[j]));
+        j++;
+      }
+      const alignStyle = (idx: number) => (aligns[idx] ? ` style="text-align:${aligns[idx]}"` : "");
+      let tbl = "<table><thead><tr>";
+      for (let c = 0; c < colCount; c++) {
+        tbl += `<th${alignStyle(c)}>${inlineMdToHtml(headers[c] || "", resolveUrl)}</th>`;
+      }
+      tbl += "</tr></thead><tbody>";
+      for (const row of bodyRows) {
+        tbl += "<tr>";
+        for (let c = 0; c < colCount; c++) {
+          tbl += `<td${alignStyle(c)}>${inlineMdToHtml(row[c] || "", resolveUrl)}</td>`;
+        }
+        tbl += "</tr>";
+      }
+      tbl += "</tbody></table>";
+      out.push(tbl);
+      i = j - 1;
       continue;
     }
     if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
@@ -148,6 +222,19 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
     if (/^>\s?/.test(line)) {
       closeList();
       out.push(`<blockquote>${inlineMdToHtml(line.replace(/^>\s?/, ""), resolveUrl)}</blockquote>`);
+      continue;
+    }
+    const taskLi = line.match(/^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/);
+    if (taskLi) {
+      if (listType && listType !== "ul") closeList();
+      if (!listType) {
+        out.push("<ul>");
+        listType = "ul";
+      }
+      const checked = taskLi[1].toLowerCase() === "x" ? " checked" : "";
+      out.push(
+        `<li class="task-item"><input type="checkbox"${checked} /> ${inlineMdToHtml(taskLi[2], resolveUrl)}</li>`
+      );
       continue;
     }
     const uli = line.match(/^\s*[-*+]\s+(.*)$/);
@@ -175,7 +262,9 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
   }
   closeList();
   if (inCode) {
-    out.push(`<pre><code>${escHtml(codeBuf.join("\n"))}</code></pre>`);
+    const langAttr = codeLang ? ` data-lang="${escHtml(codeLang)}"` : "";
+    const clsAttr = codeLang ? ` class="language-${escHtml(codeLang)}"` : "";
+    out.push(`<pre${langAttr}><code${clsAttr}>${escHtml(codeBuf.join("\n"))}</code></pre>`);
   }
   return out.join("") || "<p><br></p>";
 }
@@ -183,7 +272,7 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
 const BLOCK_TAGS = new Set([
   "h1", "h2", "h3", "h4", "h5", "h6",
   "p", "div", "section", "article", "header", "footer", "main", "aside",
-  "ul", "ol", "blockquote", "pre", "hr", "figure", "figcaption",
+  "ul", "ol", "blockquote", "pre", "hr", "figure", "figcaption", "table",
 ]);
 
 function isBlockElement(node: Node): node is HTMLElement {
@@ -228,11 +317,17 @@ function serializeList(listEl: HTMLElement, depth: number, escapedBlocks: string
     const inlineParts: string[] = [];
     const nestedLists: HTMLElement[] = [];
     const extraLines: string[] = [];
+    let taskPrefix = "";
     for (const ch of Array.from(li.childNodes)) {
       if (ch.nodeType === Node.ELEMENT_NODE) {
-        const chTag = (ch as HTMLElement).tagName.toLowerCase();
+        const chEl = ch as HTMLElement;
+        const chTag = chEl.tagName.toLowerCase();
+        if (chTag === "input" && (chEl as HTMLInputElement).type === "checkbox") {
+          taskPrefix = (chEl as HTMLInputElement).checked || chEl.hasAttribute("checked") ? "[x] " : "[ ] ";
+          continue;
+        }
         if (chTag === "ul" || chTag === "ol") {
-          nestedLists.push(ch as HTMLElement);
+          nestedLists.push(chEl);
           continue;
         }
         if (/^h[1-6]$/.test(chTag)) {
@@ -254,10 +349,12 @@ function serializeList(listEl: HTMLElement, depth: number, escapedBlocks: string
     }
     const text = inlineParts.join("").replace(/\n+$/, "").trim();
     const marker = isOrdered ? `${num++}.` : "-";
-    if (text || nestedLists.length || extraLines.length) {
+    if (text || taskPrefix || nestedLists.length || extraLines.length) {
       const normalized = text
         .split("\n")
-        .map((ln, idx) => (idx === 0 ? `${indent}${marker} ${ln}`.trimEnd() : `${indent}  ${ln}`.trimEnd()))
+        .map((ln, idx) =>
+          idx === 0 ? `${indent}${marker} ${taskPrefix}${ln}`.trimEnd() : `${indent}  ${ln}`.trimEnd()
+        )
         .join("\n");
       lines.push(normalized);
       for (const extra of extraLines) {
@@ -269,6 +366,52 @@ function serializeList(listEl: HTMLElement, depth: number, escapedBlocks: string
     }
   }
   return lines;
+}
+
+function serializeTable(tableEl: HTMLElement): string {
+  const rows = Array.from(tableEl.querySelectorAll("tr"));
+  if (!rows.length) return "";
+  const matrix: string[][] = [];
+  const aligns: string[] = [];
+
+  rows.forEach((tr, rIdx) => {
+    const cells = Array.from(tr.children).filter((c) => {
+      const t = c.tagName.toLowerCase();
+      return t === "th" || t === "td";
+    }) as HTMLElement[];
+    if (!cells.length) return;
+    if (rIdx === 0) {
+      cells.forEach((c) => {
+        const align = (c.style?.textAlign || c.getAttribute("align") || "").toLowerCase();
+        if (align === "center") aligns.push(":---:");
+        else if (align === "right") aligns.push("---:");
+        else if (align === "left") aligns.push(":---");
+        else aligns.push("---");
+      });
+    }
+    matrix.push(
+      cells.map((c) =>
+        serializeInlineNode(c)
+          .replace(/\n+/g, "<br>")
+          .replace(/\|/g, "\\|")
+          .trim()
+      )
+    );
+  });
+
+  if (!matrix.length) return "";
+  const colCount = Math.max(...matrix.map((r) => r.length), aligns.length, 1);
+  const padRow = (r: string[]) => {
+    const copy = r.slice();
+    while (copy.length < colCount) copy.push("");
+    return `| ${copy.join(" | ")} |`;
+  };
+  const sep = Array.from({ length: colCount }, (_, i) => aligns[i] || "---");
+  const lines = [padRow(matrix[0]), `| ${sep.join(" | ")} |`];
+  for (let i = 1; i < matrix.length; i++) {
+    lines.push(padRow(matrix[i]));
+  }
+  return lines.join("\n");
 }
 
 function collectBlocksFromNode(node: Node, blocks: string[]): void {
@@ -291,8 +434,18 @@ function collectBlocksFromNode(node: Node, blocks: string[]): void {
     blocks.push("---");
     return;
   }
+  if (tag === "table") {
+    const mdTable = serializeTable(el);
+    if (mdTable) blocks.push(mdTable);
+    return;
+  }
   if (tag === "pre") {
-    blocks.push(`\`\`\`\n${(el.textContent || "").replace(/\u200B/g, "")}\n\`\`\``);
+    const codeEl = el.querySelector("code");
+    const langFromAttr = el.getAttribute("data-lang") || "";
+    const langFromClass = codeEl?.className.match(/language-([a-zA-Z0-9_+-]+)/)?.[1] || "";
+    const lang = langFromAttr || langFromClass;
+    const body = (el.textContent || "").replace(/\u200B/g, "").replace(/\n$/, "");
+    blocks.push(`\`\`\`${lang}\n${body}\n\`\`\``);
     return;
   }
   if (tag === "blockquote") {
