@@ -1,6 +1,6 @@
 <%
   var siteMeta = site.data.site || {};
-  var authorDisplayName = siteMeta.authorName || '幼儿班的小超超';
+  var authorDisplayName = String(siteMeta.authorName || '流浪猫不是LLM / 许纯之 / 许橙汁 / 幼儿班的小超超').split(/[\/|｜]+/)[0].trim();
   var tagLabels = { note: '随笔', coffee: 'Coffee · 奶茶', teardown: '拆机日志' };
   var dyn = (site.data.dynamics || []).map(function(d){ return Object.assign({ tag: d.tag || 'note' }, d); });
   (siteMeta.coffeeLogs || []).forEach(function(log){
@@ -23,10 +23,12 @@
   });
 
   var counts = { all: dyn.length, note: 0, coffee: 0, teardown: 0 };
+  var tagOrder = ['note', 'coffee', 'teardown'];
   var dynMonths = {}, dynamicCalendarDays = {};
   dyn.forEach(function(d, i){
     var t = d.tag || 'note';
-    if (counts[t] !== undefined) counts[t]++;
+    if (counts[t] === undefined) { counts[t] = 0; tagOrder.push(t); }
+    counts[t]++;
     var raw = String(d.date || ''), key = raw.slice(0, 7) || '未分类', day = raw.slice(8, 10).replace(/^0/, '') || '—';
     if (typeof dynMonths[key] === 'undefined') dynMonths[key] = i;
     if (/^\d{4}-\d{2}$/.test(key) && /^\d+$/.test(day)) {
@@ -35,7 +37,7 @@
       dynamicCalendarDays[key][day].count++;
     }
   });
-  function momentImages(d){ return d.images && d.images.length ? d.images : (d.image ? [d.image] : []); }
+  function momentImages(d){ return d.images && d.images.length ? d.images : (d.image ? String(d.image).split('|').filter(Boolean) : []); }
 %>
 <section class="hero">
   <h1 class="hero-title">Late-Night <em>Notes</em></h1>
@@ -44,9 +46,9 @@
 
 <div class="dyn-filter-bar" role="tablist" aria-label="动态分类筛选">
   <button type="button" class="dyn-filter-btn active" data-dyn-filter="all">全部 <small><%= counts.all %></small></button>
-  <button type="button" class="dyn-filter-btn" data-dyn-filter="note">随笔 <small><%= counts.note %></small></button>
-  <button type="button" class="dyn-filter-btn" data-dyn-filter="coffee">Coffee / 奶茶 <small><%= counts.coffee %></small></button>
-  <button type="button" class="dyn-filter-btn" data-dyn-filter="teardown">拆机日志 <small><%= counts.teardown %></small></button>
+  <% tagOrder.forEach(function(tk){ %>
+    <button type="button" class="dyn-filter-btn" data-dyn-filter="<%= tk %>"><%= tagLabels[tk] || tk %> <small><%= counts[tk] || 0 %></small></button>
+  <% }) %>
 </div>
 
 <div class="archive-timeline-layout dynamics-timeline-layout">
@@ -68,9 +70,9 @@
         <div class="moment-head">
           <div class="moment-author-wrap">
             <img class="moment-avatar" src="/images/avatar.webp" alt="<%= authorDisplayName %>" loading="lazy" decoding="async">
-            <span class="moment-author"><%= authorDisplayName %></span>
+            <span class="moment-author" data-author-name><%= String(authorDisplayName).split(/[\/|｜]+/)[0].trim() %></span>
           </div>
-          <span class="moment-tag" data-tag="<%= tag %>"><%= tagLabels[tag] || '随笔' %></span>
+          <span class="moment-tag" data-tag="<%= tag %>"><%= tagLabels[tag] || tag %></span>
         </div>
         <% if(d.title){ %><div class="moment-title-line"><%= d.title %></div><% } %>
         <% if(d.text){ %><div class="moment-content moment-preview <%= needsMore?'is-clamped':'' %>"><%- renderMomentMd(d.text) %></div><% } %>

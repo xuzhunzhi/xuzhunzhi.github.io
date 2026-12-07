@@ -49,7 +49,7 @@ export interface CollectionItem {
   desc?: string;
 }
 
-export type DynamicTag = "note" | "coffee" | "teardown";
+export type DynamicTag = string;
 
 export interface DynamicItem {
   tag?: DynamicTag;

@@ -63,7 +63,7 @@ interface StudioContextValue {
   syncFromGitHub: (overrideCfg?: VaultConfig) => Promise<void>;
   pushToGitHub: (message: string) => Promise<string>;
   toast: { text: string; isError: boolean } | null;
-  showToast: (text: string, isError?: boolean) => void;
+  showToast: (text: string, isError?: boolean, durationMs?: number) => void;
   confirmState: ConfirmOptions | null;
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
   resolveConfirm: (ok: boolean) => void;
@@ -84,10 +84,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const toastTimerRef = useRef<number | null>(null);
   const deployPollRef = useRef<number | null>(null);
 
-  const showToast = useCallback((text: string, isError = false) => {
+  const showToast = useCallback((text: string, isError = false, durationMs = 3200) => {
     setToast({ text, isError });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), durationMs);
   }, []);
 
   const confirm = useCallback((opts: ConfirmOptions): Promise<boolean> => {
@@ -230,10 +230,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
             deployPollRef.current = null;
             if (run.conclusion === "success") {
               setDeployStatus({ state: "success", sha: shortSha, url: siteUrl });
-              showToast("博客已部署上线 ✓");
+              showToast("博客已部署上线 ✓", false, 4500);
             } else {
               setDeployStatus({ state: "failed", sha: shortSha, url: run.html_url || siteUrl });
-              showToast("博客部署失败，请检查 Actions", true);
+              showToast("博客部署失败，请检查 Actions", true, 5000);
             }
           }
         } catch {

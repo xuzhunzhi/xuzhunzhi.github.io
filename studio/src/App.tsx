@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { StudioProvider, useStudio } from "./store/useStudioStore";
-import { openExternalUrl } from "./lib/tauri";
 import { VaultGate } from "./components/VaultGate";
 import { StagingModal } from "./components/StagingModal";
 import { ConfirmModal } from "./components/ConfirmModal";
@@ -71,7 +70,7 @@ function DockIcon({ tab }: { tab: TabKey }) {
 }
 
 function StudioShell() {
-  const { vault, booting, syncing, deployStatus, stagedCount, syncFromGitHub, disconnectVault, confirm, toast } = useStudio();
+  const { vault, booting, syncing, stagedCount, syncFromGitHub, confirm, toast } = useStudio();
   const [tab, setTab] = useState<TabKey>("overview");
   const [stagingOpen, setStagingOpen] = useState(false);
 
@@ -118,18 +117,6 @@ function StudioShell() {
     await syncFromGitHub();
   };
 
-  const handleDisconnect = async () => {
-    const ok = await confirm({
-      title: "断开连接并清除本地凭证？",
-      message:
-        stagedCount > 0
-          ? `当前还有 ${stagedCount} 项未推送更改将会丢失，并且需要重新输入 GitHub Token。`
-          : "将移除本机保存的 GitHub Token，下次打开需重新连接。",
-      confirmText: "确认断开",
-    });
-    if (ok) await disconnectVault();
-  };
-
   return (
     <div className="studio-shell">
       <header className="topbar">
@@ -155,23 +142,6 @@ function StudioShell() {
         </nav>
 
         <div className="topbar-right">
-          {deployStatus.state !== "idle" && (
-            <button
-              type="button"
-              className={`deploy-pill is-${deployStatus.state}`}
-              title="点击查看部署或访问博客"
-              onClick={() => deployStatus.url && openExternalUrl(deployStatus.url)}
-            >
-              <span className="deploy-dot" />
-              <span>
-                {deployStatus.state === "building"
-                  ? "部署中…"
-                  : deployStatus.state === "success"
-                    ? "已上线 ↗"
-                    : "部署失败 ↗"}
-              </span>
-            </button>
-          )}
           <button type="button" className="btn btn-ghost" style={{ minWidth: 74 }} disabled={syncing} onClick={handleSync}>
             {syncing ? "同步中…" : "同步"}
           </button>
@@ -181,9 +151,6 @@ function StudioShell() {
             onClick={() => setStagingOpen(true)}
           >
             待推送 {stagedCount}
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={handleDisconnect}>
-            退出
           </button>
         </div>
       </header>

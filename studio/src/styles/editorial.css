@@ -32,7 +32,7 @@
 button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
 button, input, textarea, select { font-family: inherit; }
 button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
-html, body, #root { min-height: 100%; max-width: 100%; overflow-x: clip; background: var(--bg); color: var(--text-p); font-family: var(--font-sans); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+html, body, #root { min-height: 100%; max-width: 100%; overflow-x: clip; touch-action: pan-x pan-y; background: var(--bg); color: var(--text-p); font-family: var(--font-sans); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 @media (min-width: 761px) and (pointer: fine) {
   html { overflow-y: scroll; scrollbar-gutter: stable; }
 }
@@ -561,8 +561,108 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
 }
 .moment-row { padding: 18px 8px; margin: 0 -8px; border-bottom: 1px solid var(--border); border-radius: var(--r-xs); transition: background-color 0.16s; }
 .moment-row:hover { background: rgba(255, 255, 255, 0.018); }
-.moment-row-actions { display: inline-flex; gap: 12px; opacity: 0.55; transition: opacity 0.16s; }
-.moment-row:hover .moment-row-actions { opacity: 1; }
+.moment-row-actions { display: inline-flex; gap: 12px; opacity: 0.65; transition: opacity 0.16s; flex-shrink: 0; }
+.moment-row:hover .moment-row-actions, .moment-feed-card:hover .moment-row-actions { opacity: 1; }
+.moment-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.moment-feed-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 18px 20px;
+  transition: border-color 0.2s ease;
+}
+.moment-feed-card:hover { border-color: var(--border-strong); }
+.moment-card-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.moment-card-author {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.moment-card-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.moment-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.moment-card-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.moment-card-name-row strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-p);
+}
+.moment-card-meta time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-m);
+}
+.moment-card-title {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  color: var(--accent-bright);
+  margin-bottom: 6px;
+}
+.moment-card-body {
+  color: var(--text-b);
+  font-size: 14.5px;
+  line-height: 1.85;
+  word-break: break-word;
+}
+.moment-img-grid {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.moment-img-grid.cols-1 {
+  grid-template-columns: minmax(0, 320px);
+}
+.moment-img-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 180px));
+}
+.moment-img-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 150px));
+}
+.moment-img-tile {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-xs);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+}
+.moment-img-grid.cols-1 .moment-img-tile {
+  aspect-ratio: auto;
+  max-height: 260px;
+}
+.moment-img-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 
 /* Anime Poster Cards & Dossier */
 .anime-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 18px; }
@@ -796,22 +896,6 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
 }
 .toast.is-error { border-color: rgba(214, 107, 107, 0.65); color: #f3b0b0; }
-
-/* Live Deploy Status Pill */
-.deploy-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: var(--r-xs);
-  border: 1px solid var(--border); background: var(--surface);
-  font-family: var(--font-mono); font-size: 11px; color: var(--text-m);
-  cursor: pointer; white-space: nowrap; transition: border-color 0.16s, color 0.16s;
-}
-.deploy-pill:hover { border-color: rgba(212, 162, 78, 0.45); color: var(--text-p); }
-.deploy-pill.is-building { border-color: rgba(212, 162, 78, 0.35); color: var(--accent-bright); }
-.deploy-pill.is-success { border-color: rgba(114, 179, 132, 0.45); color: #9ad2a8; }
-.deploy-pill.is-failed { border-color: rgba(214, 107, 107, 0.5); color: #f0a4a4; }
-.deploy-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.deploy-pill.is-building .deploy-dot { animation: deployPulse 1.4s ease-in-out infinite; }
-@keyframes deployPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
 
 /* Floating Dirty Save Bar on Settings */
 .settings-dirty-bar {

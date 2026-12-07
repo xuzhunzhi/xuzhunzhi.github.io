@@ -6,11 +6,16 @@ import type { DynamicItem, DynamicTag } from "../types/blog";
 
 const MOMENT_DRAFT_KEY = "straycat_draft_moment_v1";
 
-const TAG_LABELS: Record<DynamicTag, string> = {
+const DEFAULT_TAGS = ["note", "coffee", "teardown"] as const;
+const TAG_LABELS: Record<string, string> = {
   note: "随笔",
   coffee: "Coffee · 奶茶",
   teardown: "拆机日志",
 };
+function formatTagLabel(tag?: string): string {
+  const k = (tag || "note").trim() || "note";
+  return TAG_LABELS[k] || k;
+}
 
 function renderMomentHtml(text: string): string {
   const esc = (s: string) =>
@@ -52,8 +57,30 @@ export function MomentsPage() {
   const [images, setImages] = useState<string[]>([]);
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const [editIsDraft, setEditIsDraft] = useState(false);
-  const [filter, setFilter] = useState<"all" | DynamicTag | "drafts">("all");
+  const [filter, setFilter] = useState<string>("all");
+  const [customTags, setCustomTags] = useState<string[]>([]);
+  const [addingTag, setAddingTag] = useState(false);
+  const [newTagInput, setNewTagInput] = useState("");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+
+  const allTags = (() => {
+    const set = new Set<string>(DEFAULT_TAGS);
+    blog.dynamics.forEach((d) => { if (d.tag && d.tag.trim()) set.add(d.tag.trim()); });
+    blog.dynamicsDrafts.forEach((d) => { if (d.tag && d.tag.trim()) set.add(d.tag.trim()); });
+    customTags.forEach((t) => { if (t.trim()) set.add(t.trim()); });
+    if (tag && tag.trim()) set.add(tag.trim());
+    return Array.from(set);
+  })();
+
+  const handleCommitNewTag = () => {
+    const clean = newTagInput.trim();
+    if (clean) {
+      setCustomTags((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+      setTag(clean);
+    }
+    setNewTagInput("");
+    setAddingTag(false);
+  };
   const hydratedDraftRef = useRef(false);
 
   useEffect(() => {
@@ -62,7 +89,7 @@ export function MomentsPage() {
       if (raw) {
         const d = JSON.parse(raw);
         if (d && (d.text || d.subject || (Array.isArray(d.images) && d.images.length))) {
-          if (d.tag === "note" || d.tag === "coffee" || d.tag === "teardown") setTag(d.tag);
+          if (typeof d.tag === "string" && d.tag.trim()) setTag(d.tag.trim());
           if (typeof d.subject === "string") setSubject(d.subject);
           if (typeof d.text === "string") setText(d.text);
           if (typeof d.customDate === "string") setCustomDate(d.customDate);
@@ -295,8 +322,8 @@ export function MomentsPage() {
 
       <div className="moment-composer">
         <div className="moment-composer-top">
-          <div className="moment-tag-tabs">
-            {(["note", "coffee", "teardown"] as DynamicTag[]).map((t) => (
+          <div className="moment-tag-tabs" style={{ flexWrap: "wrap", height: "auto", gap: "6px 14px" }}>
+            {allTags.map((t) => (
               <button
                 key={t}
                 type="button"
@@ -306,9 +333,39 @@ export function MomentsPage() {
                   bodyRef.current?.focus();
                 }}
               >
-                {TAG_LABELS[t]}
+                {formatTagLabel(t)}
               </button>
             ))}
+            {addingTag ? (
+              <input
+                type="text"
+                className="hairline-input"
+                autoFocus
+                style={{ width: 92, fontSize: 12, padding: "2px 4px" }}
+                placeholder="输入标签名"
+                value={newTagInput}
+                onChange={(e) => setNewTagInput(e.target.value)}
+                onBlur={handleCommitNewTag}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleCommitNewTag();
+                  } else if (e.key === "Escape") {
+                    setAddingTag(false);
+                    setNewTagInput("");
+                  }
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="btn-text"
+                style={{ fontSize: 11.5, color: "var(--accent)", padding: "2px 4px" }}
+                onClick={() => setAddingTag(true)}
+              >
+                + 新标签
+              </button>
+            )}
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -317,7 +374,7 @@ export function MomentsPage() {
               className={`hairline-input moment-subject-inp${tag !== "note" || subject ? " show" : ""}`}
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder={tag === "coffee" ? "饮品 / 店铺（可选）" : "设备型号（可选）"}
+              placeholder={tag === "coffee" ? "饮品 / 店铺（可选）" : tag === "teardown" ? "设备型号（可选）" : "小标题（可选）"}
             />
             {editIdx !== null && (
               <button type="button" className="btn-text" onClick={resetComposer}>
@@ -464,34 +521,43 @@ export function MomentsPage() {
         </div>
       </div>
 
-      <div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, borderBottom: "1px solid var(--border)", paddingBottom: 10, marginBottom: 4 }}>
-          <span style={{ fontFamily: "var(--font-serif)", fontSize: 18 }}>
-            {filter === "drafts" ? `草稿箱 (${blog.dynamicsDrafts.length})` : `已发布 (${blog.dynamics.length})`}
+      <div style={{ marginTop: 10 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, borderBottom: "1px solid var(--border)", paddingBottom: 12, marginBottom: 18 }}>
+          <span style={{ fontFamily: "var(--font-serif)", fontSize: 19 }}>
+            {filter === "drafts" ? `草稿箱 (${blog.dynamicsDrafts.length})` : `动态流 (${filtered.length})`}
           </span>
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
-            {(["all", "note", "coffee", "teardown", "drafts"] as const).map((f) => (
+            <button
+              type="button"
+              className="btn-text"
+              style={{ color: filter === "all" ? "var(--accent-bright)" : "var(--text-m)" }}
+              onClick={() => setFilter("all")}
+            >
+              全部
+            </button>
+            {allTags.map((t) => (
               <button
-                key={f}
+                key={t}
                 type="button"
                 className="btn-text"
-                style={{ color: filter === f ? "var(--accent-bright)" : "var(--text-m)" }}
-                onClick={() => setFilter(f)}
+                style={{ color: filter === t ? "var(--accent-bright)" : "var(--text-m)" }}
+                onClick={() => setFilter(t)}
               >
-                {f === "all"
-                  ? "全部"
-                  : f === "note"
-                    ? "随笔"
-                    : f === "coffee"
-                      ? "Coffee"
-                      : f === "teardown"
-                        ? "拆机"
-                        : `草稿箱 (${blog.dynamicsDrafts.length})`}
+                {formatTagLabel(t)}
               </button>
             ))}
+            <button
+              type="button"
+              className="btn-text"
+              style={{ color: filter === "drafts" ? "var(--accent-bright)" : "var(--text-m)" }}
+              onClick={() => setFilter("drafts")}
+            >
+              草稿箱 ({blog.dynamicsDrafts.length})
+            </button>
           </div>
         </div>
 
+        <div className="moment-feed-list">
         {filter === "drafts" ? (
           blog.dynamicsDrafts.length === 0 ? (
             <div style={{ padding: "28px 0", fontSize: 13, color: "var(--text-m)" }}>
@@ -500,14 +566,21 @@ export function MomentsPage() {
           ) : (
             blog.dynamicsDrafts.map((d, idx) => {
               const imgs = String(d.image || "").split("|").filter(Boolean);
+              const avatarUrl = resolveBlogAssetUrl("/images/avatar.webp", staged, vault);
+              const authorLabel = String(blog.site.authorName || "许纯之").split(/[/|｜]+/)[0].trim();
               return (
-                <div key={idx} className="moment-row">
-                  <div className="moment-row-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 8px", minWidth: 0 }}>
-                      <span className="tag-badge">草稿</span>
-                      <span className="tag-badge">{TAG_LABELS[d.tag || "note"]}</span>
-                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-m)", whiteSpace: "nowrap" }}>{d.date}</span>
-                      {d.title && <span style={{ fontSize: 12.5, color: "var(--accent-bright)" }}>· {d.title}</span>}
+                <article key={idx} className="moment-feed-card">
+                  <div className="moment-card-hd">
+                    <div className="moment-card-author">
+                      <img className="moment-card-avatar" src={avatarUrl} alt="" loading="lazy" decoding="async" />
+                      <div className="moment-card-meta">
+                        <div className="moment-card-name-row">
+                          <strong>{authorLabel}</strong>
+                          <span className="tag-badge">草稿</span>
+                          <span className="tag-badge">{formatTagLabel(d.tag)}</span>
+                        </div>
+                        <time>{d.date || "—"}</time>
+                      </div>
                     </div>
                     <div className="moment-row-actions">
                       <button type="button" className="btn-text" style={{ color: "var(--accent)" }} onClick={() => handlePublishDraftItem(idx)}>
@@ -521,44 +594,44 @@ export function MomentsPage() {
                       </button>
                     </div>
                   </div>
-                  <div
-                    style={{ color: "var(--text-b)", fontSize: 14, lineHeight: 1.85 }}
-                    dangerouslySetInnerHTML={{ __html: renderMomentHtml(d.text) }}
-                  />
+                  {d.title && <div className="moment-card-title">{d.title}</div>}
+                  {d.text && (
+                    <div
+                      className="moment-card-body"
+                      dangerouslySetInnerHTML={{ __html: renderMomentHtml(d.text) }}
+                    />
+                  )}
                   {imgs.length > 0 && (
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                    <div className={`moment-img-grid cols-${imgs.length === 1 ? 1 : imgs.length <= 4 ? 2 : 3}`}>
                       {imgs.map((src, i) => (
-                        <span
-                          key={i}
-                          style={{
-                            padding: "2px 8px",
-                            border: "1px solid var(--border)",
-                            borderRadius: 2,
-                            fontFamily: "var(--font-mono)",
-                            fontSize: 11,
-                            color: "var(--text-m)",
-                          }}
-                        >
-                          {src.split("/").pop()}
-                        </span>
+                        <div key={i} className="moment-img-tile">
+                          <img src={resolveBlogAssetUrl(src, staged, vault)} alt="" loading="lazy" decoding="async" />
+                        </div>
                       ))}
                     </div>
                   )}
-                </div>
+                </article>
               );
             })
           )
         ) : filtered.map(({ d, idx }) => {
           const isPinned = blog.pinned.some((p) => p.type === "dynamic" && Number(p.index) === idx);
           const imgs = String(d.image || "").split("|").filter(Boolean);
+          const avatarUrl = resolveBlogAssetUrl("/images/avatar.webp", staged, vault);
+          const authorLabel = String(blog.site.authorName || "许纯之").split(/[/|｜]+/)[0].trim();
           return (
-            <div key={idx} className="moment-row">
-              <div className="moment-row-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px 8px", minWidth: 0 }}>
-                  <span className="tag-badge">{TAG_LABELS[d.tag || "note"]}</span>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--text-m)", whiteSpace: "nowrap" }}>{d.date}</span>
-                  {d.title && <span style={{ fontSize: 12.5, color: "var(--accent-bright)" }}>· {d.title}</span>}
-                  {isPinned && <span className="tag-badge">置顶</span>}
+            <article key={idx} className="moment-feed-card">
+              <div className="moment-card-hd">
+                <div className="moment-card-author">
+                  <img className="moment-card-avatar" src={avatarUrl} alt="" loading="lazy" decoding="async" />
+                  <div className="moment-card-meta">
+                    <div className="moment-card-name-row">
+                      <strong>{authorLabel}</strong>
+                      <span className="tag-badge">{formatTagLabel(d.tag)}</span>
+                      {isPinned && <span className="tag-badge">★ 置顶</span>}
+                    </div>
+                    <time>{d.date || "—"}</time>
+                  </div>
                 </div>
                 <div className="moment-row-actions">
                   <button type="button" className="btn-text" onClick={() => handleTogglePin(idx)}>
@@ -572,32 +645,26 @@ export function MomentsPage() {
                   </button>
                 </div>
               </div>
-              <div
-                style={{ color: "var(--text-b)", fontSize: 14, lineHeight: 1.85 }}
-                dangerouslySetInnerHTML={{ __html: renderMomentHtml(d.text) }}
-              />
+              {d.title && <div className="moment-card-title">{d.title}</div>}
+              {d.text && (
+                <div
+                  className="moment-card-body"
+                  dangerouslySetInnerHTML={{ __html: renderMomentHtml(d.text) }}
+                />
+              )}
               {imgs.length > 0 && (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                <div className={`moment-img-grid cols-${imgs.length === 1 ? 1 : imgs.length <= 4 ? 2 : 3}`}>
                   {imgs.map((src, i) => (
-                    <span
-                      key={i}
-                      style={{
-                        padding: "2px 8px",
-                        border: "1px solid var(--border)",
-                        borderRadius: 2,
-                        fontFamily: "var(--font-mono)",
-                        fontSize: 11,
-                        color: "var(--text-m)",
-                      }}
-                    >
-                      ▣ {src.split("/").pop()}
-                    </span>
+                    <div key={i} className="moment-img-tile">
+                      <img src={resolveBlogAssetUrl(src, staged, vault)} alt="" loading="lazy" decoding="async" />
+                    </div>
                   ))}
                 </div>
               )}
-            </div>
+            </article>
           );
         })}
+        </div>
       </div>
     </div>
   );

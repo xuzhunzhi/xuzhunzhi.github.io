@@ -30,7 +30,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 export function SettingsPage() {
-  const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
+  const { blog, setBlog, staged, stagedCount, vault, stageFile, disconnectVault, confirm, showToast } = useStudio();
   const [site, setSite] = useState<SiteMeta>(blog.site);
   const [friends, setFriends] = useState<FriendItem[]>(blog.friends);
   const [music, setMusic] = useState<MusicTrack[]>(blog.music);
@@ -38,6 +38,7 @@ export function SettingsPage() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [latestRel, setLatestRel] = useState<StudioReleaseInfo | null>(null);
   const [updateMsg, setUpdateMsg] = useState<string>("");
+  const isAndroid = /Android/i.test(navigator.userAgent || "");
 
   useEffect(() => {
     getStudioVersion().then(setAppVer);
@@ -211,7 +212,7 @@ export function SettingsPage() {
           </span>
           {latestRel && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {latestRel.msi_url && (
+              {!isAndroid && latestRel.msi_url && (
                 <button
                   type="button"
                   className="btn btn-pub"
@@ -221,7 +222,7 @@ export function SettingsPage() {
                   下载 Windows MSI ↗
                 </button>
               )}
-              {latestRel.apk_url && (
+              {isAndroid && latestRel.apk_url && (
                 <button
                   type="button"
                   className="btn btn-pub"
@@ -278,6 +279,7 @@ export function SettingsPage() {
             <input
               type="text"
               className="settings-inp"
+              placeholder="用 / 分隔多个名字可随机显示"
               value={site.authorName || ""}
               onChange={(e) => setSite({ ...site, authorName: e.target.value })}
             />
@@ -705,7 +707,7 @@ export function SettingsPage() {
             <div className="settings-row" style={{ alignItems: "center" }}>
               <span className="settings-k">最新 Release</span>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                {latestRel.apk_url && (
+                {isAndroid && latestRel.apk_url && (
                   <button
                     type="button"
                     className="btn btn-pub"
@@ -715,10 +717,10 @@ export function SettingsPage() {
                     下载 Android APK ↗
                   </button>
                 )}
-                {latestRel.msi_url && (
+                {!isAndroid && latestRel.msi_url && (
                   <button
                     type="button"
-                    className="btn btn-ghost"
+                    className="btn btn-pub"
                     style={{ padding: "5px 12px", fontSize: 12 }}
                     onClick={() => openExternalUrl(latestRel.msi_url!)}
                   >
@@ -731,6 +733,35 @@ export function SettingsPage() {
                   onClick={() => openExternalUrl(latestRel.html_url)}
                 >
                   查看 Release 详情 ↗
+                </button>
+              </div>
+            </div>
+          )}
+
+          {vault && (
+            <div className="settings-row" style={{ alignItems: "center" }}>
+              <span className="settings-k">仓库连接</span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", width: "100%" }}>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: "var(--text-m)" }}>
+                  {vault.owner}/{vault.repo} ({vault.branch})
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  style={{ padding: "5px 12px", fontSize: 12 }}
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: "断开连接并清除本地凭证？",
+                      message:
+                        stagedCount > 0
+                          ? `当前还有 ${stagedCount} 项未推送更改将会丢失，并且需要重新输入 GitHub Token。`
+                          : "将移除本机保存的 GitHub Token，下次打开需重新连接。",
+                      confirmText: "确认断开",
+                    });
+                    if (ok) await disconnectVault();
+                  }}
+                >
+                  断开仓库连接
                 </button>
               </div>
             </div>
