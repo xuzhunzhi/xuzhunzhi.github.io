@@ -92,6 +92,7 @@ function inlineMdToHtml(line: string, resolveUrl: (u: string) => string): string
   });
   out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+  out = out.replace(/~~([^~]+)~~/g, "<del>$1</del>");
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
   return out;
@@ -102,12 +103,12 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
   const out: string[] = [];
   let inCode = false;
   let codeBuf: string[] = [];
-  let inList = false;
+  let listType: "ul" | "ol" | null = null;
 
   const closeList = () => {
-    if (inList) {
-      out.push("</ul>");
-      inList = false;
+    if (listType) {
+      out.push(`</${listType}>`);
+      listType = null;
     }
   };
 
@@ -132,35 +133,41 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
       closeList();
       continue;
     }
-    if (/^---+$/.test(line.trim())) {
+    if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
       closeList();
       out.push("<hr />");
       continue;
     }
-    const h = line.match(/^(#{1,3})\s+(.*)$/);
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
       closeList();
       const lvl = h[1].length;
       out.push(`<h${lvl}>${inlineMdToHtml(h[2], resolveUrl)}</h${lvl}>`);
       continue;
     }
-    if (line.startsWith("> ")) {
+    if (/^>\s?/.test(line)) {
       closeList();
-      out.push(`<blockquote>${inlineMdToHtml(line.slice(2), resolveUrl)}</blockquote>`);
+      out.push(`<blockquote>${inlineMdToHtml(line.replace(/^>\s?/, ""), resolveUrl)}</blockquote>`);
       continue;
     }
-    if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) {
-      closeList();
-      out.push("<hr />");
-      continue;
-    }
-    const li = line.match(/^[-*]\s+(.*)$/);
-    if (li) {
-      if (!inList) {
+    const uli = line.match(/^\s*[-*+]\s+(.*)$/);
+    if (uli) {
+      if (listType && listType !== "ul") closeList();
+      if (!listType) {
         out.push("<ul>");
-        inList = true;
+        listType = "ul";
       }
-      out.push(`<li>${inlineMdToHtml(li[1], resolveUrl)}</li>`);
+      out.push(`<li>${inlineMdToHtml(uli[1], resolveUrl)}</li>`);
+      continue;
+    }
+    const oli = line.match(/^\s*\d+\.\s+(.*)$/);
+    if (oli) {
+      if (listType && listType !== "ol") closeList();
+      if (!listType) {
+        out.push("<ol>");
+        listType = "ol";
+      }
+      out.push(`<li>${inlineMdToHtml(oli[1], resolveUrl)}</li>`);
       continue;
     }
     closeList();
@@ -171,6 +178,16 @@ export function markdownToHtml(md: string, resolveUrl: (u: string) => string): s
     out.push(`<pre><code>${escHtml(codeBuf.join("\n"))}</code></pre>`);
   }
   return out.join("") || "<p><br></p>";
+}
+
+const BLOCK_TAGS = new Set([
+  "h1", "h2", "h3", "h4", "h5", "h6",
+  "p", "div", "section", "article", "header", "footer", "main", "aside",
+  "ul", "ol", "blockquote", "pre", "hr", "figure", "figcaption",
+]);
+
+function isBlockElement(node: Node): node is HTMLElement {
+  return node.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has((node as HTMLElement).tagName.toLowerCase());
 }
 
 function serializeInlineNode(node: Node): string {
@@ -196,64 +213,142 @@ function serializeInlineNode(node: Node): string {
   return children;
 }
 
-export function htmlToMarkdown(root: HTMLElement): string {
-  const blocks: string[] = [];
-  for (const child of Array.from(root.childNodes)) {
-    if (child.nodeType === Node.TEXT_NODE) {
-      const t = (child.textContent || "").trim();
-      if (t) blocks.push(t);
+function serializeList(listEl: HTMLElement, depth: number, escapedBlocks: string[]): string[] {
+  const isOrdered = listEl.tagName.toLowerCase() === "ol";
+  const indent = "  ".repeat(depth);
+  const lines: string[] = [];
+  let num = 1;
+  for (const li of Array.from(listEl.children)) {
+    const liTag = li.tagName.toLowerCase();
+    if (liTag !== "li") {
+      // Defensive: if a heading or block was accidentally placed directly inside ul/ol
+      collectBlocksFromNode(li, escapedBlocks);
       continue;
     }
-    if (child.nodeType !== Node.ELEMENT_NODE) continue;
-    const el = child as HTMLElement;
-    const tag = el.tagName.toLowerCase();
-    if (tag === "h1") blocks.push(`# ${serializeInlineNode(el).trim()}`);
-    else if (tag === "h2") blocks.push(`## ${serializeInlineNode(el).trim()}`);
-    else if (tag === "h3") blocks.push(`### ${serializeInlineNode(el).trim()}`);
-    else if (tag === "h4") blocks.push(`#### ${serializeInlineNode(el).trim()}`);
-    else if (tag === "h5") blocks.push(`##### ${serializeInlineNode(el).trim()}`);
-    else if (tag === "h6") blocks.push(`###### ${serializeInlineNode(el).trim()}`);
-    else if (tag === "blockquote") blocks.push(`> ${serializeInlineNode(el).trim()}`);
-    else if (tag === "hr") blocks.push("---");
-    else if (tag === "pre") blocks.push(`\`\`\`\n${el.textContent || ""}\n\`\`\``);
-    else if (tag === "ul" || tag === "ol") {
-      const serializeList = (listEl: HTMLElement, depth: number): string[] => {
-        const isOrdered = listEl.tagName.toLowerCase() === "ol";
-        const indent = "  ".repeat(depth);
-        const lines: string[] = [];
-        let num = 1;
-        for (const li of Array.from(listEl.children)) {
-          if (li.tagName.toLowerCase() !== "li") continue;
-          const inlineParts: string[] = [];
-          const nestedLists: HTMLElement[] = [];
-          for (const ch of Array.from(li.childNodes)) {
-            if (
-              ch.nodeType === Node.ELEMENT_NODE &&
-              ((ch as HTMLElement).tagName.toLowerCase() === "ul" ||
-                (ch as HTMLElement).tagName.toLowerCase() === "ol")
-            ) {
-              nestedLists.push(ch as HTMLElement);
-            } else {
-              inlineParts.push(serializeInlineNode(ch));
-            }
-          }
-          const text = inlineParts.join("").replace(/\n+$/, "").trim();
-          const marker = isOrdered ? `${num++}.` : "-";
-          if (text || nestedLists.length) {
-            lines.push(`${indent}${marker} ${text}`.trimEnd());
-          }
-          for (const sub of nestedLists) {
-            lines.push(...serializeList(sub, depth + 1));
-          }
+    const inlineParts: string[] = [];
+    const nestedLists: HTMLElement[] = [];
+    const extraLines: string[] = [];
+    for (const ch of Array.from(li.childNodes)) {
+      if (ch.nodeType === Node.ELEMENT_NODE) {
+        const chTag = (ch as HTMLElement).tagName.toLowerCase();
+        if (chTag === "ul" || chTag === "ol") {
+          nestedLists.push(ch as HTMLElement);
+          continue;
         }
-        return lines;
-      };
-      const items = serializeList(el, 0);
-      if (items.length) blocks.push(items.join("\n"));
-    } else {
-      const text = serializeInlineNode(el).replace(/\n+$/, "").trim();
-      if (text) blocks.push(text);
+        if (/^h[1-6]$/.test(chTag)) {
+          // A heading pasted inside a list item should break out as a top-level heading
+          collectBlocksFromNode(ch, escapedBlocks);
+          continue;
+        }
+        if (chTag === "p" || chTag === "div") {
+          const subBlocks: string[] = [];
+          collectBlocksFromNode(ch, subBlocks);
+          for (const sb of subBlocks) {
+            if (!inlineParts.length && !extraLines.length) inlineParts.push(sb);
+            else extraLines.push(sb);
+          }
+          continue;
+        }
+      }
+      inlineParts.push(serializeInlineNode(ch));
+    }
+    const text = inlineParts.join("").replace(/\n+$/, "").trim();
+    const marker = isOrdered ? `${num++}.` : "-";
+    if (text || nestedLists.length || extraLines.length) {
+      const normalized = text
+        .split("\n")
+        .map((ln, idx) => (idx === 0 ? `${indent}${marker} ${ln}`.trimEnd() : `${indent}  ${ln}`.trimEnd()))
+        .join("\n");
+      lines.push(normalized);
+      for (const extra of extraLines) {
+        lines.push(`${indent}  ${extra}`.trimEnd());
+      }
+    }
+    for (const sub of nestedLists) {
+      lines.push(...serializeList(sub, depth + 1, escapedBlocks));
     }
   }
+  return lines;
+}
+
+function collectBlocksFromNode(node: Node, blocks: string[]): void {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const t = (node.textContent || "").replace(/\u00A0/g, " ").replace(/\u200B/g, "").trim();
+    if (t) blocks.push(t);
+    return;
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return;
+  const el = node as HTMLElement;
+  const tag = el.tagName.toLowerCase();
+
+  if (/^h[1-6]$/.test(tag)) {
+    const level = Number(tag[1]);
+    const text = serializeInlineNode(el).replace(/\n+/g, " ").trim();
+    if (text) blocks.push(`${"#".repeat(level)} ${text}`);
+    return;
+  }
+  if (tag === "hr") {
+    blocks.push("---");
+    return;
+  }
+  if (tag === "pre") {
+    blocks.push(`\`\`\`\n${(el.textContent || "").replace(/\u200B/g, "")}\n\`\`\``);
+    return;
+  }
+  if (tag === "blockquote") {
+    const inner: string[] = [];
+    collectChildBlocks(el, inner);
+    if (inner.length) {
+      blocks.push(
+        inner
+          .join("\n")
+          .split("\n")
+          .map((l) => `> ${l}`)
+          .join("\n")
+      );
+    }
+    return;
+  }
+  if (tag === "ul" || tag === "ol") {
+    const escaped: string[] = [];
+    const items = serializeList(el, 0, escaped);
+    if (items.length) blocks.push(items.join("\n"));
+    if (escaped.length) blocks.push(...escaped);
+    return;
+  }
+
+  // Container elements (div, p, section, article, figure, etc.):
+  // If they contain any block-level children, recurse so nested headings/lists are never flattened!
+  if (Array.from(el.childNodes).some(isBlockElement)) {
+    collectChildBlocks(el, blocks);
+    return;
+  }
+
+  const text = serializeInlineNode(el).replace(/\n+$/, "").trim();
+  if (text) blocks.push(text);
+}
+
+function collectChildBlocks(container: HTMLElement, blocks: string[]): void {
+  let inlineBuf: string[] = [];
+  const flushInline = () => {
+    const text = inlineBuf.join("").replace(/^\n+|\n+$/g, "").trim();
+    if (text) blocks.push(text);
+    inlineBuf = [];
+  };
+
+  for (const child of Array.from(container.childNodes)) {
+    if (isBlockElement(child)) {
+      flushInline();
+      collectBlocksFromNode(child, blocks);
+    } else {
+      inlineBuf.push(serializeInlineNode(child));
+    }
+  }
+  flushInline();
+}
+
+export function htmlToMarkdown(root: HTMLElement): string {
+  const blocks: string[] = [];
+  collectChildBlocks(root, blocks);
   return blocks.join("\n\n");
 }
