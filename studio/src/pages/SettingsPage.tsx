@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
 import { getStudioVersion, githubLatestRelease, openExternalUrl, type StudioReleaseInfo } from "../lib/tauri";
+import {
+  getAppLockEnabled,
+  getBiometricStatus,
+  getPushGuardEnabled,
+  requestBiometricAuth,
+  setAppLockEnabled,
+  setPushGuardEnabled,
+} from "../lib/biometric";
 import { compressImageAsWebp, resolveBlogAssetUrl } from "../lib/image";
 import type { FriendItem, MusicTrack, SiteMeta } from "../types/blog";
 
@@ -39,6 +47,49 @@ export function SettingsPage() {
   const [latestRel, setLatestRel] = useState<StudioReleaseInfo | null>(null);
   const [updateMsg, setUpdateMsg] = useState<string>("");
   const isAndroid = /Android/i.test(navigator.userAgent || "");
+  const [bioAppLock, setBioAppLock] = useState<boolean>(() => getAppLockEnabled());
+  const [bioPushGuard, setBioPushGuard] = useState<boolean>(() => getPushGuardEnabled());
+  const [bioBusy, setBioBusy] = useState<boolean>(false);
+
+  const toggleBiometricSetting = async (kind: "app" | "push") => {
+    if (bioBusy) return;
+    const current = kind === "app" ? bioAppLock : bioPushGuard;
+    const next = !current;
+    setBioBusy(true);
+    try {
+      if (next) {
+        const st = await getBiometricStatus();
+        if (!st.isAvailable) {
+          showToast(`当前设备暂不可用生物识别：${st.error || "请先在系统设置中录入指纹或面容"}`, true);
+          return;
+        }
+      }
+      await requestBiometricAuth(
+        next ? "开启生物验证保护" : "关闭生物验证保护",
+        kind === "app"
+          ? next
+            ? "验证通过后，启动与切后台超时将自动锁定 Studio"
+            : "验证通过后将关闭应用生物识别锁"
+          : next
+            ? "验证通过后，推送到 GitHub 前将要求确认身份"
+            : "验证通过后将关闭推送前生物验证"
+      );
+      if (kind === "app") {
+        setAppLockEnabled(next);
+        setBioAppLock(next);
+        showToast(next ? "已开启应用生物识别锁" : "已关闭应用生物识别锁");
+      } else {
+        setPushGuardEnabled(next);
+        setBioPushGuard(next);
+        showToast(next ? "已开启推送前生物验证" : "已关闭推送前生物验证");
+      }
+    } catch (err) {
+      const msg = String(err || "");
+      showToast(/cancel/i.test(msg) ? "已取消验证" : `验证失败：${msg}`, true);
+    } finally {
+      setBioBusy(false);
+    }
+  };
 
   useEffect(() => {
     getStudioVersion().then(setAppVer);
@@ -736,6 +787,48 @@ export function SettingsPage() {
                 </button>
               </div>
             </div>
+          )}
+
+          {isAndroid && (
+            <>
+              <div className="settings-row" style={{ alignItems: "center" }}>
+                <span className="settings-k">应用生物锁</span>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%" }}>
+                  <span style={{ fontSize: 12.5, color: "var(--text-m)" }}>
+                    启动 App 或切后台超过 1 分钟自动要求指纹 / 面容解锁
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={bioAppLock}
+                    disabled={bioBusy}
+                    className={`bio-switch${bioAppLock ? " is-on" : ""}`}
+                    onClick={() => toggleBiometricSetting("app")}
+                  >
+                    <span className="bio-switch-thumb" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="settings-row" style={{ alignItems: "center" }}>
+                <span className="settings-k">推送前验证</span>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, width: "100%" }}>
+                  <span style={{ fontSize: 12.5, color: "var(--text-m)" }}>
+                    点击「一键推送」提交到 GitHub 前要求指纹 / 面容确认
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={bioPushGuard}
+                    disabled={bioBusy}
+                    className={`bio-switch${bioPushGuard ? " is-on" : ""}`}
+                    onClick={() => toggleBiometricSetting("push")}
+                  >
+                    <span className="bio-switch-thumb" />
+                  </button>
+                </div>
+              </div>
+            </>
           )}
 
           {vault && (

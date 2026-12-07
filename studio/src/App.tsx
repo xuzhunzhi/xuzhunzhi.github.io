@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StudioProvider, useStudio } from "./store/useStudioStore";
 import { VaultGate } from "./components/VaultGate";
+import { BiometricLock } from "./components/BiometricLock";
 import { StagingModal } from "./components/StagingModal";
 import { ConfirmModal } from "./components/ConfirmModal";
+import { BIO_BACKGROUND_TIMEOUT_MS, getAppLockEnabled } from "./lib/biometric";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PostsPage } from "./pages/PostsPage";
 import { MomentsPage } from "./pages/MomentsPage";
@@ -73,6 +75,28 @@ function StudioShell() {
   const { vault, booting, syncing, stagedCount, syncFromGitHub, confirm, toast } = useStudio();
   const [tab, setTab] = useState<TabKey>("overview");
   const [stagingOpen, setStagingOpen] = useState(false);
+  const [postCreateToken, setPostCreateToken] = useState(0);
+  const [locked, setLocked] = useState<boolean>(() => getAppLockEnabled());
+  const [privacyCurtain, setPrivacyCurtain] = useState<boolean>(false);
+  const hiddenAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        hiddenAtRef.current = Date.now();
+        if (getAppLockEnabled()) setPrivacyCurtain(true);
+      } else {
+        const leftAt = hiddenAtRef.current;
+        hiddenAtRef.current = null;
+        if (leftAt && getAppLockEnabled() && Date.now() - leftAt >= BIO_BACKGROUND_TIMEOUT_MS) {
+          setLocked(true);
+        }
+        setPrivacyCurtain(false);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   useEffect(() => {
     if (stagedCount === 0) return;
@@ -156,8 +180,16 @@ function StudioShell() {
       </header>
 
       <main className="main-content">
-        {tab === "overview" && <OverviewPage onNavigate={setTab} />}
-        {tab === "posts" && <PostsPage />}
+        {tab === "overview" && (
+          <OverviewPage
+            onNavigate={setTab}
+            onQuickNewPost={() => {
+              setTab("posts");
+              setPostCreateToken((n) => n + 1);
+            }}
+          />
+        )}
+        {tab === "posts" && <PostsPage autoCreateToken={postCreateToken} />}
         {tab === "moments" && <MomentsPage />}
         {tab === "anime" && <AnimePage />}
         {tab === "gallery" && <GalleryPage />}
@@ -184,6 +216,12 @@ function StudioShell() {
 
       <StagingModal open={stagingOpen} onClose={() => setStagingOpen(false)} />
       <ConfirmModal />
+      {privacyCurtain && !locked && (
+        <div className="bio-privacy-curtain" aria-hidden="true">
+          <span>STRAYCAT STUDIO</span>
+        </div>
+      )}
+      {locked && <BiometricLock onUnlocked={() => setLocked(false)} />}
       {toast && <div className={`toast${toast.isError ? " is-error" : ""}`}>{toast.text}</div>}
     </div>
   );

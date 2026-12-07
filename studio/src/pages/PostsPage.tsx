@@ -7,8 +7,21 @@ import { nowDateTimeStr } from "../lib/time";
 import type { CollectionItem, PostItem } from "../types/blog";
 
 const postDraftKey = (file: string) => `straycat_draft_post_v1::${file}`;
+const UNSAVED_NEW_POST_KEY = "straycat_unsaved_new_post_v1";
 
-export function PostsPage() {
+interface UnsavedNewDraft {
+  file: string;
+  title: string;
+  desc: string;
+  category: string;
+  tags: string;
+  cover: string;
+  date: string;
+  markdown: string;
+  savedAt: string;
+}
+
+export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number }) {
   const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
   const [search, setSearch] = useState("");
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -18,6 +31,20 @@ export function PostsPage() {
   const [draftColls, setDraftColls] = useState<CollectionItem[]>([]);
   const [assignNewCollOnSave, setAssignNewCollOnSave] = useState(false);
   const [mobileMetaOpen, setMobileMetaOpen] = useState(false);
+  const [recoverableNewDraft, setRecoverableNewDraft] = useState<UnsavedNewDraft | null>(() => {
+    try {
+      const raw = localStorage.getItem(UNSAVED_NEW_POST_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as UnsavedNewDraft;
+      if (parsed && (parsed.markdown?.trim() || (parsed.title && parsed.title !== "未命名文章"))) {
+        return parsed;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+  const handledAutoCreateRef = useRef<number>(0);
 
   // Active editor fields
   const [title, setTitle] = useState("");
@@ -91,6 +118,34 @@ export function PostsPage() {
 
   const activePost = selectedFile ? blog.posts.find((p) => p.file === selectedFile) || null : null;
 
+  const liveWordStats = (() => {
+    const raw = !sourceMode && wysiwygRef.current ? wysiwygRef.current.innerText || "" : markdown;
+    const plain = raw
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/[#>*`~_\-\s]/g, "");
+    const count = plain.length;
+    const minutes = Math.max(1, Math.ceil(count / 400));
+    return { count, minutes };
+  })();
+
+  const handleCopyPostUrl = async () => {
+    if (!activePost || activePost.isDraft) return;
+    const owner = vault?.owner || "xuzhunzhi";
+    const m = String(date || activePost.date || "").match(/^(\d{4})-(\d{2})/);
+    const slug = (fileName || activePost.file).replace(/\.md$/i, "");
+    const url = m
+      ? `https://${owner}.github.io/${m[1]}/${m[2]}/${encodeURIComponent(slug)}/`
+      : `https://${owner}.github.io/`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("已复制文章线上链接");
+    } catch {
+      showToast(url);
+    }
+  };
+
   const resolveUrl = (u: string) => resolveBlogAssetUrl(u, staged, vault);
 
   useEffect(() => {
@@ -107,6 +162,8 @@ export function PostsPage() {
     let nextTitle = activePost.title || "";
     let nextDesc = activePost.description || "";
     let nextCat = activePost.categories || "";
+    let nextTags = activePost.tags || "";
+    let nextCover = activePost.cover || "";
     let nextDate = activePost.date || nowDateTimeStr();
     let nextMd = activePost.content || "";
     try {
@@ -115,11 +172,18 @@ export function PostsPage() {
         const d = JSON.parse(raw);
         if (
           d &&
-          (d.title !== nextTitle || d.desc !== nextDesc || d.category !== nextCat || d.markdown !== nextMd)
+          (d.title !== nextTitle ||
+            d.desc !== nextDesc ||
+            d.category !== nextCat ||
+            (typeof d.tags === "string" && d.tags !== nextTags) ||
+            (typeof d.cover === "string" && d.cover !== nextCover) ||
+            d.markdown !== nextMd)
         ) {
           nextTitle = typeof d.title === "string" ? d.title : nextTitle;
           nextDesc = typeof d.desc === "string" ? d.desc : nextDesc;
           nextCat = typeof d.category === "string" ? d.category : nextCat;
+          nextTags = typeof d.tags === "string" ? d.tags : nextTags;
+          nextCover = typeof d.cover === "string" ? d.cover : nextCover;
           nextDate = typeof d.date === "string" ? d.date : nextDate;
           nextMd = typeof d.markdown === "string" ? d.markdown : nextMd;
           showToast(`已恢复《${nextTitle || activePost.file}》的本地未保存草稿`);
@@ -131,8 +195,8 @@ export function PostsPage() {
     setTitle(nextTitle);
     setDesc(nextDesc);
     setCategory(nextCat);
-    setTags(activePost.tags || "");
-    setCover(activePost.cover || "");
+    setTags(nextTags);
+    setCover(nextCover);
     const isDraftOrNew = Boolean(activePost.isDraft) || /^new-post-[a-z0-9]+\.md$/i.test(activePost.file || "");
     setDate(isDraftOrNew ? nowDateTimeStr() : nextDate);
     setLiveDate(isDraftOrNew);
@@ -152,22 +216,30 @@ export function PostsPage() {
         title !== (activePost.title || "") ||
         desc !== (activePost.description || "") ||
         category !== (activePost.categories || "") ||
+        tags !== (activePost.tags || "") ||
+        cover !== (activePost.cover || "") ||
         curMd !== (activePost.content || "");
+      const isUnsavedNew = /^new-post-[a-z0-9]+\.md$/i.test(activePost.file || "");
       try {
         if (!isDirty) {
           localStorage.removeItem(postDraftKey(activePost.file));
+          if (isUnsavedNew) localStorage.removeItem(UNSAVED_NEW_POST_KEY);
         } else {
-          localStorage.setItem(
-            postDraftKey(activePost.file),
-            JSON.stringify({ title, desc, category, date, markdown: curMd })
-          );
+          const payload = { title, desc, category, tags, cover, date, markdown: curMd };
+          localStorage.setItem(postDraftKey(activePost.file), JSON.stringify(payload));
+          if (isUnsavedNew) {
+            localStorage.setItem(
+              UNSAVED_NEW_POST_KEY,
+              JSON.stringify({ file: activePost.file, ...payload, savedAt: nowDateTimeStr() })
+            );
+          }
         }
       } catch {
         // ignore
       }
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [activePost?.file, title, desc, category, date, markdown, sourceMode, draftTick]);
+  }, [activePost?.file, title, desc, category, tags, cover, date, markdown, sourceMode, draftTick]);
 
   const toggleSourceMode = () => {
     if (!sourceMode && wysiwygRef.current) {
@@ -211,6 +283,46 @@ export function PostsPage() {
     if (wysiwygRef.current && !sourceMode) {
       wysiwygRef.current.innerHTML = "<p><br></p>";
     }
+  };
+
+  useEffect(() => {
+    if (autoCreateToken > 0 && handledAutoCreateRef.current !== autoCreateToken) {
+      handledAutoCreateRef.current = autoCreateToken;
+      handleCreatePost();
+    }
+  }, [autoCreateToken]);
+
+  const handleRecoverNewDraft = () => {
+    if (!recoverableNewDraft) return;
+    const d = recoverableNewDraft;
+    const item: PostItem = {
+      file: d.file || `new-post-${Date.now().toString(36)}.md`,
+      title: d.title || "未命名文章",
+      date: d.date || nowDateTimeStr(),
+      description: d.desc || "",
+      categories: d.category || "",
+      tags: d.tags || "",
+      cover: d.cover || "",
+      content: d.markdown || "",
+      isDraft: true,
+    };
+    setBlog((prev) => ({
+      ...prev,
+      posts: [item, ...prev.posts.filter((p) => p.file !== item.file)],
+    }));
+    setSelectedFile(item.file);
+    setRecoverableNewDraft(null);
+    showToast(`已恢复未保存草稿《${item.title}》`);
+  };
+
+  const handleDismissNewDraft = () => {
+    try {
+      if (recoverableNewDraft?.file) localStorage.removeItem(postDraftKey(recoverableNewDraft.file));
+      localStorage.removeItem(UNSAVED_NEW_POST_KEY);
+    } catch {
+      // ignore
+    }
+    setRecoverableNewDraft(null);
   };
 
   const savePostWithTarget = (asDraft: boolean) => {
@@ -266,6 +378,7 @@ export function PostsPage() {
     try {
       localStorage.removeItem(postDraftKey(activePost.file));
       localStorage.removeItem(postDraftKey(cleanFile));
+      if (isUnsavedPlaceholder) localStorage.removeItem(UNSAVED_NEW_POST_KEY);
     } catch {
       // ignore
     }
@@ -1104,6 +1217,24 @@ export function PostsPage() {
               <button type="button" className="btn btn-pub" style={{ marginTop: 4 }} onClick={handleCreatePost}>
                 + 新建文章
               </button>
+              {recoverableNewDraft && (
+                <div className="draft-recover-banner">
+                  <div style={{ fontSize: 12.5, color: "var(--text-p)" }}>
+                    发现上次未保存的新文章草稿<strong>《{recoverableNewDraft.title || "未命名文章"}》</strong>
+                    <span style={{ color: "var(--text-m)", marginLeft: 6, fontFamily: "var(--font-mono)", fontSize: 11 }}>
+                      {recoverableNewDraft.savedAt}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 10 }}>
+                    <button type="button" className="btn btn-pub" style={{ padding: "5px 12px", fontSize: 12 }} onClick={handleRecoverNewDraft}>
+                      恢复草稿
+                    </button>
+                    <button type="button" className="btn btn-ghost" style={{ padding: "5px 12px", fontSize: 12 }} onClick={handleDismissNewDraft}>
+                      忽略
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div>
@@ -1132,7 +1263,7 @@ export function PostsPage() {
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {sourceMode ? "MARKDOWN SOURCE" : "TYPORA WYSIWYG"} · {fileName}
+                    {liveWordStats.count.toLocaleString("zh-CN")} 字 · 约 {liveWordStats.minutes} 分钟 · {fileName}
                   </span>
                 </div>
                 <div className="post-editor-toolbar-actions" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", flexShrink: 0 }}>
@@ -1152,14 +1283,23 @@ export function PostsPage() {
                     插图
                   </button>
                   {!activePost.isDraft && (
-                    <button
-                      type="button"
-                      className="btn-text"
-                      style={{ color: isPostPinned ? "var(--accent)" : undefined }}
-                      onClick={handleTogglePinPost}
-                    >
-                      {isPostPinned ? "★ 已置顶" : "置顶"}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn-text"
+                        onClick={handleCopyPostUrl}
+                      >
+                        复制链接
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-text"
+                        style={{ color: isPostPinned ? "var(--accent)" : undefined }}
+                        onClick={handleTogglePinPost}
+                      >
+                        {isPostPinned ? "★ 已置顶" : "置顶"}
+                      </button>
+                    </>
                   )}
                   <button type="button" className="btn-text" onClick={toggleSourceMode}>
                     {sourceMode ? "切回所见即所得" : "源码模式 (Ctrl+/)"}

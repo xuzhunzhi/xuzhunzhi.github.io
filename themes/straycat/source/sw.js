@@ -1,5 +1,5 @@
 /* Straycat Shelter — Media-only Cache-First Service Worker */
-const MEDIA_CACHE = 'straycat-media-v1';
+const MEDIA_CACHE = 'straycat-media-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -27,11 +27,11 @@ self.addEventListener('fetch', (event) => {
       cache.match(req).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
-          if (res && res.ok && res.type === 'basic') {
+          if (res && res.status === 200 && res.type === 'basic') {
             cache.put(req, res.clone());
           }
           return res;
-        });
+        }).catch(() => Response.error());
       })
     )
   );

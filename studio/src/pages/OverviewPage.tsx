@@ -2,10 +2,17 @@ import type { TabKey } from "../types/blog";
 import { useStudio } from "../store/useStudioStore";
 import { openExternalUrl } from "../lib/tauri";
 
-export function OverviewPage({ onNavigate }: { onNavigate: (tab: TabKey) => void }) {
+export function OverviewPage({
+  onNavigate,
+  onQuickNewPost,
+}: {
+  onNavigate: (tab: TabKey) => void;
+  onQuickNewPost?: () => void;
+}) {
   const { blog, vault } = useStudio();
   const totalPhotos = blog.gallery.albums.reduce((sum, a) => sum + (a.images?.length || 0), 0);
   const siteUrl = `https://${vault?.owner || "xuzhunzhi"}.github.io`;
+  const primaryAuthor = String(blog.site.authorName || "—").split(/[/|｜]+/)[0].trim();
 
   return (
     <div>
@@ -22,7 +29,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (tab: TabKey) => void
           <button type="button" className="btn btn-ghost" onClick={() => onNavigate("moments")}>
             + 发动态
           </button>
-          <button type="button" className="btn btn-pub" onClick={() => onNavigate("posts")}>
+          <button type="button" className="btn btn-pub" onClick={() => (onQuickNewPost ? onQuickNewPost() : onNavigate("posts"))}>
             + 写文章
           </button>
         </div>
@@ -59,7 +66,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (tab: TabKey) => void
             {blog.site.homeSubtitle || "—"}
           </div>
           <div style={{ fontSize: 12.5, color: "var(--text-m)", marginBottom: 18 }}>
-            作者：{blog.site.authorName || "—"} · {blog.site.authorBio || "—"}
+            作者：{primaryAuthor} · {blog.site.authorBio || "—"}
           </div>
           <button type="button" className="btn btn-ghost" onClick={() => onNavigate("settings")}>
             编辑站点信息 →

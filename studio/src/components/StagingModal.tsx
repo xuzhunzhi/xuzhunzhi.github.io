@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStudio } from "../store/useStudioStore";
+import { getPushGuardEnabled, requestBiometricAuth } from "../lib/biometric";
 import type { StagedChange } from "../types/blog";
 
 function buildAutoCommitMessage(items: StagedChange[]): string {
@@ -14,6 +15,7 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
   const { staged, unstageFile, clearStaging, pushToGitHub, confirm, showToast } = useStudio();
   const [commitMsg, setCommitMsg] = useState("chore: update content via Straycat Studio");
   const [pushing, setPushing] = useState(false);
+  const [expandedPath, setExpandedPath] = useState<string | null>(null);
 
   const items = Object.values(staged);
 
@@ -40,6 +42,18 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
   const handlePush = async () => {
     setPushing(true);
     try {
+      if (getPushGuardEnabled()) {
+        try {
+          await requestBiometricAuth(
+            "确认推送到 GitHub",
+            `验证身份以提交 ${items.length} 项更改并部署博客`
+          );
+        } catch (bioErr) {
+          const msg = String(bioErr || "");
+          showToast(/cancel/i.test(msg) ? "已取消推送" : `生物验证未通过：${msg}`, true);
+          return;
+        }
+      }
       await pushToGitHub(commitMsg.trim());
       onClose();
     } catch (err) {
@@ -97,76 +111,125 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
               暂无待推送的更改
             </div>
           ) : (
-            items.map((item) => (
+            items.map((item) => {
+              const isExpanded = expandedPath === item.path;
+              const isImageBinary = item.kind === "binary" && typeof item.content === "string" && item.content.startsWith("data:image/");
+              const canPreview = item.kind === "text" || isImageBinary;
+              const previewLines =
+                isExpanded && item.kind === "text" && typeof item.content === "string"
+                  ? item.content.split(/\r?\n/).slice(0, 60)
+                  : [];
+              return (
               <div
                 key={item.path}
                 style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 12,
                   padding: "11px 0",
                   borderBottom: "1px solid var(--border)",
                 }}
               >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                    <span
-                      className="tag-badge"
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                  }}
+                >
+                  <div
+                    style={{ flex: 1, minWidth: 0, cursor: canPreview ? "pointer" : "default" }}
+                    onClick={() => canPreview && setExpandedPath(isExpanded ? null : item.path)}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                      <span
+                        className="tag-badge"
+                        style={{
+                          flexShrink: 0,
+                          ...(item.kind === "delete"
+                            ? { color: "var(--rose)", borderColor: "rgba(214,107,107,0.4)", background: "rgba(214,107,107,0.1)" }
+                            : {}),
+                        }}
+                      >
+                        {item.kind === "delete"
+                          ? "DEL"
+                          : item.kind === "binary"
+                            ? item.path.startsWith("source/audio/")
+                              ? "AUD"
+                              : "IMG"
+                            : "MOD"}
+                      </span>
+                      <span
+                        title={item.path}
+                        style={{
+                          fontFamily: "var(--font-mono)",
+                          fontSize: 12,
+                          color: "var(--text-p)",
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {item.path}
+                      </span>
+                    </div>
+                    <div
+                      title={item.summary}
                       style={{
-                        flexShrink: 0,
-                        ...(item.kind === "delete"
-                          ? { color: "var(--rose)", borderColor: "rgba(214,107,107,0.4)", background: "rgba(214,107,107,0.1)" }
-                          : {}),
-                      }}
-                    >
-                      {item.kind === "delete"
-                        ? "DEL"
-                        : item.kind === "binary"
-                          ? item.path.startsWith("source/audio/")
-                            ? "AUD"
-                            : "IMG"
-                          : "MOD"}
-                    </span>
-                    <span
-                      title={item.path}
-                      style={{
-                        fontFamily: "var(--font-mono)",
                         fontSize: 12,
-                        color: "var(--text-p)",
-                        minWidth: 0,
+                        color: "var(--text-m)",
+                        marginTop: 3,
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {item.path}
-                    </span>
+                      {item.summary} · {item.updatedAt}
+                    </div>
                   </div>
-                  <div
-                    title={item.summary}
-                    style={{
-                      fontSize: 12,
-                      color: "var(--text-m)",
-                      marginTop: 3,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {item.summary} · {item.updatedAt}
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                    {canPreview && (
+                      <button
+                        type="button"
+                        className="btn-text"
+                        style={{ fontSize: 11.5, whiteSpace: "nowrap" }}
+                        onClick={() => setExpandedPath(isExpanded ? null : item.path)}
+                      >
+                        {isExpanded ? "收起" : "预览"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-text danger"
+                      style={{ flexShrink: 0, whiteSpace: "nowrap" }}
+                      onClick={() => handleUnstage(item.path)}
+                    >
+                      撤销
+                    </button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn-text danger"
-                  style={{ flexShrink: 0, whiteSpace: "nowrap" }}
-                  onClick={() => handleUnstage(item.path)}
-                >
-                  撤销
-                </button>
+                {isExpanded && isImageBinary && item.content && (
+                  <div className="staging-preview-box">
+                    <img src={item.content} alt={item.path} style={{ maxHeight: 160, maxWidth: "100%", borderRadius: 3 }} />
+                  </div>
+                )}
+                {isExpanded && item.kind === "text" && (
+                  <pre className="staging-preview-code">
+                    {previewLines.map((ln, idx) => (
+                      <div key={idx} className="staging-preview-line">
+                        <span className="staging-preview-ln">{idx + 1}</span>
+                        <span>{ln || " "}</span>
+                      </div>
+                    ))}
+                    {typeof item.content === "string" && item.content.split(/\r?\n/).length > 60 && (
+                      <div style={{ color: "var(--text-m)", paddingTop: 6 }}>
+                        … 共 {item.content.split(/\r?\n/).length} 行（仅展示前 60 行）
+                      </div>
+                    )}
+                  </pre>
+                )}
               </div>
-            ))
+            );
+            })
           )}
         </div>
 

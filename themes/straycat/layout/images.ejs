@@ -24,7 +24,7 @@
         <div class="image-timeline">
         <% Object.keys(months).sort(function(a,b){return b.localeCompare(a);}).forEach(function(key){ var dayGroups={}; months[key].forEach(function(im){var day=im.date.slice(8)||'—';if(!dayGroups[day])dayGroups[day]=[];dayGroups[day].push(im);}); %>
           <section class="image-month" id="image-month-<%= key.replace(/[^0-9A-Za-z_-]/g,'-') %>"><div class="image-month-label"><%= key.replace('-', ' 年 ') %> 月</div><div class="image-month-list">
-            <% Object.keys(dayGroups).sort(function(a,b){return b.localeCompare(a);}).forEach(function(day){ var dayAnchor='image-day-'+key.replace(/[^0-9A-Za-z_-]/g,'-')+'-'+String(day).replace(/[^0-9A-Za-z_-]/g,'-'); %><div class="image-day-row" id="<%= dayAnchor %>"><time><%= day %><small>日</small></time><div class="image-day-images"><% dayGroups[day].forEach(function(im){ var cap=String(im.caption||'').trim(); var hideCap=!cap||/^(IMG|DSC|PXL|MVIMG|Screenshot|WXWork|mmexport)[_-]?\d/i.test(cap); var eager=(imgSeq++)<6; %><figure class="image-timeline-media" onclick="openLightbox('<%= im.src %>')"><img src="<%= im.thumb || im.src %>" alt="<%= hideCap ? '' : cap %>" loading="<%= eager ? 'eager' : 'lazy' %>"<% if(eager){ %> fetchpriority="high"<% } %> decoding="async" onload="this.parentNode.classList.add('is-loaded')" onerror="this.classList.add('ph');this.parentNode.classList.add('is-loaded')"><% if(!hideCap){ %><figcaption><%= cap %></figcaption><% } %></figure><% }); %></div></div><% }); %>
+            <% Object.keys(dayGroups).sort(function(a,b){return b.localeCompare(a);}).forEach(function(day){ var dayAnchor='image-day-'+key.replace(/[^0-9A-Za-z_-]/g,'-')+'-'+String(day).replace(/[^0-9A-Za-z_-]/g,'-'); %><div class="image-day-row" id="<%= dayAnchor %>"><time><%= day %><small>日</small></time><div class="image-day-images"><% dayGroups[day].forEach(function(im){ var cap=String(im.caption||'').trim(); var hideCap=!cap||/^(IMG|DSC|PXL|MVIMG|Screenshot|WXWork|mmexport)[_-]?\d/i.test(cap); var eager=(imgSeq++)<6; %><figure class="image-timeline-media" onclick="openLightbox('<%= im.src %>')"><img src="<%= im.thumb || im.src %>" data-fallback="<%= im.src %>" alt="<%= hideCap ? '' : cap %>" loading="<%= eager ? 'eager' : 'lazy' %>"<% if(eager){ %> fetchpriority="high"<% } %> decoding="async" onload="this.parentNode.classList.add('is-loaded')" onerror="if(!this.dataset.retried&&this.dataset.fallback&&this.src!==this.dataset.fallback){this.dataset.retried='1';this.src=this.dataset.fallback;return;}this.classList.add('ph');this.parentNode.classList.add('is-loaded')"><% if(!hideCap){ %><figcaption><%= cap %></figcaption><% } %></figure><% }); %></div></div><% }); %>
           </div></section>
         <% }) %>
         </div>
@@ -74,7 +74,10 @@
 
 <script>
 var ALBUMS = <%- JSON.stringify((site.data.gallery.albums||[])).replace(/</g, '\\u003c') %>;
-document.querySelectorAll('.image-timeline-media img').forEach(function(img){ if(img.complete&&img.naturalWidth>0) img.parentNode.classList.add('is-loaded'); });
+document.querySelectorAll('.image-timeline-media img').forEach(function(img){
+  if(img.complete&&img.naturalWidth>0){ img.parentNode.classList.add('is-loaded'); }
+  else { img.addEventListener('load',function(){ img.parentNode.classList.add('is-loaded'); },{once:true}); }
+});
 var IMAGE_TIMELINE_DAYS = <%- JSON.stringify(timelineDays).replace(/</g, '\\u003c') %>;
 var IMAGE_TIMELINE_COUNTS = <%- JSON.stringify(timelineDayCounts).replace(/</g, '\\u003c') %>;
 function escHtml(s){ return (s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}); }
