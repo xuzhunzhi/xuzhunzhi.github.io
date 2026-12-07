@@ -1,15 +1,26 @@
 ---
 title: "Bilibili第三方客户端整理"
 date: 2026-12-07 17:21:51
-updated: 2026-12-07 17:21:51
-edits: 2
+updated: 2026-12-07 17:35:27
+edits: 3
 categories: "第三方客户端折腾记录"
 ---
+
+关于为什么要找Bilibili第三方客户端
+
+一是因为我自己用的多（好像是废话，不用干嘛找第三方客户端）
+二是因为官方客户端太重了，一个两个全用Electron这谁受得了
+
+于是开始找第三方客户端用。
+
+自己用过的可能会看心情附上截图
 
 ## 第一部分——Windows 端
 
 ### 省流
 
+- 个人最推荐：BiliDesk
+  ![](/images/posts/image_1796635918532.webp)
 - 最原生：哔哩助理 Bili.Copilot（WinUI 3）（需要自己构建最新版本）、BiliDesk（WPF）、biliuwp-lite（老牌权威，但是缺少维护，建议自己Fork）
 - 更新最勤：BiliSail 哔帆、PiliPlus、PiliAuroraNext
 - 最轻的 Web 技术栈：Bili-Space（WebView2 + 原生 JS）、oh-bilibili / zuorn（Tauri）
@@ -70,3 +81,7 @@ categories: "第三方客户端折腾记录"
 - 网页增强：BewlyBewly / BewlyCat（浏览器扩展）、Bilibili-Evolved（油猴脚本）
 - 非 Windows：msojocs/bilibili-linux（Linux Electron 移植）、BBLL（Android TV）
 - 终端 / 命令行：bilicli、bilibili-console 一类 TUI 工具
+
+## 第二部分，Android
+
+未完待续喵
