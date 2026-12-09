@@ -1,5 +1,5 @@
 // 构建时：记录图片参数（分辨率/大小/EXIF）到 source/image_meta.json
-// 这里使用 Node 自带的 Buffer 解析 JPEG，避免依赖 ImageMagick。
+// 使用 Node 自带 Buffer 解析 JPEG 与 WebP，避免依赖 ImageMagick。
 const fs = require('fs');
 const path = require('path');
 const out = {};
@@ -10,27 +10,12 @@ function rational(buf, offset, little) {
   return d ? n / d : 0;
 }
 
-function parseJpeg(buf) {
+// tiff 指向 TIFF header（II*\0 / MM\0*）。JPEG 的 APP1 与 WebP 的 EXIF chunk 共用这段解析。
+function parseTiff(buf, tiff) {
   const exif = {};
-  let width = 0, height = 0, tiff = -1;
-  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return { width, height, exif };
-  let off = 2;
-  while (off + 4 <= buf.length) {
-    if (buf[off] !== 0xff) { off++; continue; }
-    const marker = buf[off + 1];
-    if (marker === 0xda || marker === 0xd9) break;
-    const size = buf.readUInt16BE(off + 2);
-    if (size < 2 || off + 2 + size > buf.length) break;
-    if (marker === 0xe1 && buf.toString('ascii', off + 4, off + 10) === 'Exif\0\0') tiff = off + 10;
-    if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)) {
-      height = buf.readUInt16BE(off + 5);
-      width = buf.readUInt16BE(off + 7);
-    }
-    off += 2 + size;
-  }
-  if (tiff < 0 || tiff + 8 > buf.length) return { width, height, exif };
+  if (tiff < 0 || tiff + 8 > buf.length) return exif;
   const little = buf.toString('ascii', tiff, tiff + 2) === 'II';
-  if (!little && buf.toString('ascii', tiff, tiff + 2) !== 'MM') return { width, height, exif };
+  if (!little && buf.toString('ascii', tiff, tiff + 2) !== 'MM') return exif;
   const u16 = o => little ? buf.readUInt16LE(o) : buf.readUInt16BE(o);
   const u32 = o => little ? buf.readUInt32LE(o) : buf.readUInt32BE(o);
   const typeBytes = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1 };
@@ -58,7 +43,7 @@ function parseJpeg(buf) {
       callback(tag, type, number, value(type, number, entry + 8));
     }
   }
-  let gps = {};
+  const gps = {};
   function scanIfd(ifd) {
     scan(ifd, (tag, type, count, v) => {
       if (tag === 0x010f) exif.Make = first(v);
@@ -92,7 +77,46 @@ function parseJpeg(buf) {
       exif.GPSUrl = 'https://www.google.com/maps?q=' + lat.toFixed(6) + ',' + lng.toFixed(6);
     }
   }
-  return { width, height, exif };
+  return exif;
+}
+
+function parseJpeg(buf) {
+  let width = 0, height = 0, tiff = -1;
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return { width, height, exif: {} };
+  let off = 2;
+  while (off + 4 <= buf.length) {
+    if (buf[off] !== 0xff) { off++; continue; }
+    const marker = buf[off + 1];
+    if (marker === 0xda || marker === 0xd9) break;
+    const size = buf.readUInt16BE(off + 2);
+    if (size < 2 || off + 2 + size > buf.length) break;
+    if (marker === 0xe1 && buf.toString('ascii', off + 4, off + 10) === 'Exif\0\0') tiff = off + 10;
+    if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)) {
+      height = buf.readUInt16BE(off + 5);
+      width = buf.readUInt16BE(off + 7);
+    }
+    off += 2 + size;
+  }
+  return { width, height, exif: parseTiff(buf, tiff) };
+}
+
+// WebP RIFF chunk: 'EXIF' 的 payload 通常是 TIFF header，少数工具会带 'Exif\0\0' 前缀。
+function parseWebpExif(buf) {
+  if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') return {};
+  let off = 12;
+  while (off + 8 <= buf.length) {
+    const four = buf.toString('ascii', off, off + 4);
+    const size = buf.readUInt32LE(off + 4);
+    const data = off + 8;
+    if (data + size > buf.length) break;
+    if (four === 'EXIF') {
+      let tiff = data;
+      if (buf.toString('ascii', data, Math.min(data + 6, buf.length)) === 'Exif\0\0') tiff += 6;
+      return parseTiff(buf, tiff);
+    }
+    off = data + size + (size & 1);
+  }
+  return {};
 }
 
 function dimensions(buf) {
@@ -111,9 +135,20 @@ function walk(dir) {
     if (!/\.(jpg|jpeg|png|webp|gif|avif)$/i.test(entry.name)) return;
     const buf = fs.readFileSync(file);
     const parsed = parseJpeg(buf);
+    const webpExif = parseWebpExif(buf);
+    const rel = path.relative('source/images', file).replace(/\\/g, '/');
+    // WebP 不携带 EXIF：优先从 archive/originals 里同路径的 JPG 读取，再回退到文件自身。
+    const original = path.join('archive', 'originals', rel.replace(/\.webp$/i, '.jpg'));
+    let exif = {};
+    if (fs.existsSync(original)) {
+      exif = parseJpeg(fs.readFileSync(original)).exif;
+    }
+    if (!Object.keys(exif).length) {
+      exif = Object.keys(webpExif).length ? webpExif : parsed.exif;
+    }
     const size = dimensions(buf);
     const ref = '/' + path.relative('source', file).replace(/\\/g, '/');
-    out[ref] = { width: parsed.width || size.width, height: parsed.height || size.height, size: buf.length, exif: parsed.exif };
+    out[ref] = { width: parsed.width || size.width, height: parsed.height || size.height, size: buf.length, exif };
   });
 }
 
