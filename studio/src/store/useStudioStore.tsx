@@ -24,6 +24,7 @@ import {
 } from "../lib/tauri";
 import { parsePostMarkdown } from "../lib/markdown";
 import { nowDateTimeStr } from "../lib/time";
+import type { RawPostFile } from "../lib/tauri";
 
 const EMPTY_BLOG: BlogState = {
   site: {},
@@ -40,6 +41,34 @@ const EMPTY_BLOG: BlogState = {
   music: [],
 };
 
+// source/_data/*.json 与 BlogState 字段的映射；撤销单个数据文件时按 slice 恢复
+const DATA_FILE_SLICE: Record<string, keyof BlogState> = {
+  "source/_data/site.json": "site",
+  "source/_data/dynamics.json": "dynamics",
+  "source/_data/dynamics-drafts.json": "dynamicsDrafts",
+  "source/_data/watching.json": "watching",
+  "source/_data/watching-drafts.json": "watchingDrafts",
+  "source/_data/gallery.json": "gallery",
+  "source/_data/gallery-drafts.json": "galleryDrafts",
+  "source/_data/collections.json": "collections",
+  "source/_data/pinned.json": "pinned",
+  "source/_data/friends.json": "friends",
+  "source/_data/music.json": "music",
+};
+
+// 形状校验：Rust 已保证是合法 JSON，这里再拒绝“合法但类型不对”的数据，避免静默降级为空
+function expectArray<T>(value: unknown, label: string): T[] {
+  if (!Array.isArray(value)) throw new Error(`${label} 格式异常`);
+  return value as T[];
+}
+
+function expectObject<T extends object>(value: unknown, label: string): T {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${label} 格式异常`);
+  }
+  return value as T;
+}
+
 export interface DeployStatus {
   state: "idle" | "building" | "success" | "failed";
   url?: string;
@@ -52,6 +81,7 @@ interface StudioContextValue {
   syncing: boolean;
   deployStatus: DeployStatus;
   blog: BlogState;
+  blogEpoch: number;
   setBlog: React.Dispatch<React.SetStateAction<BlogState>>;
   staged: Record<string, StagedChange>;
   stagedCount: number;
@@ -77,12 +107,18 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [syncing, setSyncing] = useState(false);
   const [deployStatus, setDeployStatus] = useState<DeployStatus>({ state: "idle" });
   const [blog, setBlog] = useState<BlogState>(EMPTY_BLOG);
+  // blog 被整体回滚/替换时递增，供页面复位本地编辑器状态（不用于常规编辑）
+  const [blogEpoch, setBlogEpoch] = useState(0);
   const [staged, setStaged] = useState<Record<string, StagedChange>>({});
   const [toast, setToast] = useState<{ text: string; isError: boolean } | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
   const confirmResolverRef = useRef<((ok: boolean) => void) | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const deployPollRef = useRef<number | null>(null);
+  // 最近一次与远端一致的 blog 快照；EMPTY_BLOG 作为“尚未成功同步”的占位
+  const baseBlogRef = useRef<BlogState | null>(EMPTY_BLOG);
+  // 最近一次同步到的远端 HEAD，推送前做乐观并发校验
+  const baseShaRef = useRef<string>("");
 
   const showToast = useCallback((text: string, isError = false, durationMs = 3200) => {
     setToast({ text, isError });
@@ -120,15 +156,76 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const unstageFile = useCallback((path: string) => {
-    setStaged((prev) => {
-      const next = { ...prev };
-      delete next[path];
-      return next;
-    });
-  }, []);
+  const unstageFile = useCallback(
+    (path: string) => {
+      const base = baseBlogRef.current;
+      const noBase = !base || base === EMPTY_BLOG;
 
-  const clearStaging = useCallback(() => setStaged({}), []);
+      // 文章/草稿：整组回滚。重命名 = 旧 path 删除 + 新 path 文本，只撤一半会留下真实删除
+      const isPost = path.startsWith("source/_posts/") || path.startsWith("source/_drafts/");
+      if (isPost) {
+        setStaged((prev) => {
+          const next: Record<string, StagedChange> = {};
+          for (const [k, v] of Object.entries(prev)) {
+            if (k.startsWith("source/_posts/") || k.startsWith("source/_drafts/")) continue;
+            next[k] = v;
+          }
+          return next;
+        });
+        if (noBase) {
+          showToast("该项需要重新同步才能回滚");
+          return;
+        }
+        setBlog((prev) => ({ ...prev, posts: base.posts }));
+        setBlogEpoch((e) => e + 1);
+        showToast("已回滚全部文章改动（含重命名配对）");
+        return;
+      }
+
+      // 其余路径：先从队列移除该项
+      setStaged((prev) => {
+        const next = { ...prev };
+        delete next[path];
+        return next;
+      });
+
+      if (noBase) {
+        showToast("该项需要重新同步才能回滚");
+        return;
+      }
+
+      // 二进制图片/音频（含删除二进制时 kind 被改成 delete 的情况）：只清队列，不改 blog
+      if (path.startsWith("source/images/") || path.startsWith("source/audio/")) return;
+
+      const slice = DATA_FILE_SLICE[path];
+      if (slice) {
+        setBlog((prev) => {
+          const next: BlogState = { ...prev };
+          // 深拷贝，避免回滚后的 live 数据与 base 快照共享引用
+          (next as unknown as Record<string, unknown>)[slice] = JSON.parse(
+            JSON.stringify(base[slice])
+          );
+          return next;
+        });
+        setBlogEpoch((e) => e + 1);
+        return;
+      }
+
+      showToast("该项需要重新同步才能回滚");
+    },
+    [showToast]
+  );
+
+  const clearStaging = useCallback(() => {
+    setStaged({});
+    const base = baseBlogRef.current;
+    if (!base || base === EMPTY_BLOG) {
+      showToast("请先同步后再回滚");
+      return;
+    }
+    setBlog(base);
+    setBlogEpoch((e) => e + 1);
+  }, [showToast]);
 
   const syncFromGitHub = useCallback(
     async (overrideCfg?: VaultConfig) => {
@@ -137,33 +234,53 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setSyncing(true);
       try {
         const pulled = await githubPullBlog(cfg);
+        const gallery = expectObject<{ albums?: unknown }>(pulled.gallery, "gallery.json");
+        const galleryDrafts = expectObject<{ albums?: unknown }>(
+          pulled.gallery_drafts,
+          "gallery-drafts.json"
+        );
         const parsedPosts = [
-          ...(pulled.draft_posts || []).map((p) => ({ ...parsePostMarkdown(p.name, p.content), isDraft: true })),
-          ...(pulled.posts || []).map((p) => ({ ...parsePostMarkdown(p.name, p.content), isDraft: false })),
+          ...expectArray<RawPostFile>(pulled.draft_posts, "draft_posts").map((p) => ({
+            ...parsePostMarkdown(p.name, p.content),
+            isDraft: true,
+          })),
+          ...expectArray<RawPostFile>(pulled.posts, "posts").map((p) => ({
+            ...parsePostMarkdown(p.name, p.content),
+            isDraft: false,
+          })),
         ].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-        setBlog({
-          site: (pulled.site || {}) as SiteMeta,
+        const nextBlog: BlogState = {
+          site: expectObject<SiteMeta>(pulled.site, "site.json"),
           posts: parsedPosts,
-          collections: (Array.isArray(pulled.collections) ? pulled.collections : []) as CollectionItem[],
-          dynamics: (Array.isArray(pulled.dynamics) ? pulled.dynamics : []) as DynamicItem[],
-          dynamicsDrafts: (Array.isArray(pulled.dynamics_drafts) ? pulled.dynamics_drafts : []) as DynamicItem[],
-          watching: (Array.isArray(pulled.watching) ? pulled.watching : []) as AnimeItem[],
-          watchingDrafts: (Array.isArray(pulled.watching_drafts) ? pulled.watching_drafts : []) as AnimeItem[],
+          collections: expectArray<CollectionItem>(pulled.collections, "collections.json"),
+          dynamics: expectArray<DynamicItem>(pulled.dynamics, "dynamics.json"),
+          dynamicsDrafts: expectArray<DynamicItem>(pulled.dynamics_drafts, "dynamics-drafts.json"),
+          watching: expectArray<AnimeItem>(pulled.watching, "watching.json"),
+          watchingDrafts: expectArray<AnimeItem>(pulled.watching_drafts, "watching-drafts.json"),
           gallery: {
-            albums: Array.isArray(pulled.gallery?.albums) ? (pulled.gallery.albums as GalleryData["albums"]) : [],
+            albums: expectArray<GalleryData["albums"][number]>(gallery.albums, "gallery.albums"),
           },
           galleryDrafts: {
-            albums: Array.isArray(pulled.gallery_drafts?.albums)
-              ? (pulled.gallery_drafts.albums as GalleryData["albums"])
-              : [],
+            albums: expectArray<GalleryData["albums"][number]>(
+              galleryDrafts.albums,
+              "gallery-drafts.albums"
+            ),
           },
-          pinned: (Array.isArray(pulled.pinned) ? pulled.pinned : []) as PinnedItem[],
-          friends: (Array.isArray(pulled.friends) ? pulled.friends : []) as FriendItem[],
-          music: (Array.isArray(pulled.music) ? pulled.music : []) as MusicTrack[],
-        });
+          pinned: expectArray<PinnedItem>(pulled.pinned, "pinned.json"),
+          friends: expectArray<FriendItem>(pulled.friends, "friends.json"),
+          music: expectArray<MusicTrack>(pulled.music, "music.json"),
+        };
+        // 顺序固定：形状校验全部通过后才写状态/快照
+        setBlog(nextBlog);
+        baseBlogRef.current = JSON.parse(JSON.stringify(nextBlog));
+        baseShaRef.current = pulled.head_sha;
+        // 同步视为“以远端为准”：未推送的本地队列必须丢弃（App 同步确认文案已提示）
+        setStaged({});
+        setBlogEpoch((e) => e + 1);
         showToast("已从 GitHub 同步最新数据");
       } catch (err) {
+        // 失败时 blog 未被改写，base 仍与当前 blog 保持一致
         showToast(`同步失败：${String(err)}`, true);
       } finally {
         setSyncing(false);
@@ -177,6 +294,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       await githubVerifyRepo(cfg);
       await vaultSave(cfg);
       setVault(cfg);
+      // 换仓库前先清空旧仓库数据、快照与队列，避免新仓库同步失败时残留/误推旧数据
+      setBlog(EMPTY_BLOG);
+      baseBlogRef.current = EMPTY_BLOG;
+      baseShaRef.current = "";
+      setStaged({});
       await syncFromGitHub(cfg);
     },
     [syncFromGitHub]
@@ -187,12 +309,16 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     setVault(null);
     setStaged({});
     setBlog(EMPTY_BLOG);
+    baseBlogRef.current = EMPTY_BLOG;
+    baseShaRef.current = "";
+    setBlogEpoch((e) => e + 1);
     showToast("已清除本地凭证并断开连接");
   }, [showToast]);
 
   const pushToGitHub = useCallback(
     async (message: string): Promise<string> => {
       if (!vault) throw new Error("尚未连接 GitHub");
+      if (!baseShaRef.current) throw new Error("请先同步后再推送");
       const list = Object.values(staged);
       if (!list.length) throw new Error("待推送队列为空");
       const res = await githubPushAtomic(
@@ -202,9 +328,20 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
           path: item.path,
           kind: item.kind,
           content: item.content,
-        }))
+        })),
+        baseShaRef.current
       );
+      // 全部为“远端不存在的删除”时后端返回 noop：无需推送，也不要进入部署轮询
+      if (res.noop || res.files_count === 0) {
+        setStaged({});
+        baseShaRef.current = res.commit_sha;
+        showToast("没有需要推送的变更");
+        return res.commit_sha;
+      }
       setStaged({});
+      // 推送成功，此刻远端 = 当前 blog；更新撤销/清空与并发校验的基准
+      baseShaRef.current = res.commit_sha;
+      baseBlogRef.current = JSON.parse(JSON.stringify(blog));
       const shortSha = res.commit_sha.slice(0, 7);
       showToast(`推送成功 (${res.files_count} 个文件 · ${shortSha})，正在监测部署…`);
 
@@ -243,7 +380,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
 
       return res.commit_sha;
     },
-    [vault, staged, showToast]
+    [vault, staged, showToast, blog]
   );
 
   useEffect(() => {
@@ -274,6 +411,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         syncing,
         deployStatus,
         blog,
+        blogEpoch,
         setBlog,
         staged,
         stagedCount: Object.keys(staged).length,

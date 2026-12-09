@@ -42,7 +42,7 @@ function renderMomentHtml(text: string): string {
 }
 
 export function MomentsPage() {
-  const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
+  const { blog, setBlog, staged, vault, stageFile, confirm, showToast, blogEpoch } = useStudio();
   const [tag, setTag] = useState<DynamicTag>("note");
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
@@ -137,12 +137,22 @@ export function MomentsPage() {
     if (bodyRef.current) bodyRef.current.style.height = "92px";
   };
 
+  // 只有 store 明确回滚/同步（epoch 变化）时才复位；首次挂载保留已保存草稿
+  const lastEpochRef = useRef(blogEpoch);
+  useEffect(() => {
+    if (lastEpochRef.current === blogEpoch) return;
+    lastEpochRef.current = blogEpoch;
+    resetComposer();
+  }, [blogEpoch]);
+
   const handleAddFiles = async (files: File[]) => {
     if (!files.length) return;
     const added: string[] = [];
-    for (const f of files) {
+    const stamp = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
       const { dataUrl, ext } = await compressImageAsWebp(f, 1600, 0.84);
-      const safeName = replaceImageExt(f.name || `moment_${Date.now()}`, ext);
+      const safeName = replaceImageExt(`${stamp}_${i}_${f.name || "moment"}`, ext);
       const pubPath = `/images/dynamics/${safeName}`;
       stageFile(`source${pubPath}`, dataUrl, `动态配图 ${safeName}`, "binary");
       added.push(pubPath);
@@ -290,8 +300,27 @@ export function MomentsPage() {
       showToast("草稿已删除并加入待推送队列");
     } else {
       const next = blog.dynamics.filter((_, i) => i !== idx);
-      setBlog((prev) => ({ ...prev, dynamics: next }));
+      const nextPinned = blog.pinned
+        .filter((p) => !(p.type === "dynamic" && Number(p.index) === idx))
+        .map((p) =>
+          p.type === "dynamic" && Number(p.index) > idx
+            ? { ...p, index: Number(p.index) - 1 }
+            : p
+        );
+      const pinnedChanged = JSON.stringify(nextPinned) !== JSON.stringify(blog.pinned);
+      setBlog((prev) => ({
+        ...prev,
+        dynamics: next,
+        pinned: pinnedChanged ? nextPinned : prev.pinned,
+      }));
       stageFile("source/_data/dynamics.json", JSON.stringify(next, null, 2), "删除一条动态");
+      if (pinnedChanged) {
+        stageFile(
+          "source/_data/pinned.json",
+          JSON.stringify(nextPinned, null, 2),
+          "删除动态后修正置顶索引"
+        );
+      }
       showToast("动态已删除并加入待推送队列");
     }
   };

@@ -16,6 +16,7 @@ export interface RawPostFile {
 }
 
 export interface PulledBlogData {
+  head_sha: string;
   site: Record<string, unknown>;
   dynamics: unknown[];
   dynamics_drafts?: unknown[];
@@ -34,6 +35,7 @@ export interface PulledBlogData {
 export interface PushResult {
   commit_sha: string;
   files_count: number;
+  noop: boolean;
 }
 
 export interface DeployRunStatus {
@@ -77,8 +79,9 @@ export const githubPullBlog = (config: VaultConfig) =>
 export const githubPushAtomic = (
   config: VaultConfig,
   message: string,
-  changes: Array<{ path: string; kind: string; content: string | null }>
-) => invoke<PushResult>("github_push_atomic", { config, message, changes });
+  changes: Array<{ path: string; kind: string; content: string | null }>,
+  expectedHeadSha: string | null
+) => invoke<PushResult>("github_push_atomic", { config, message, changes, expectedHeadSha });
 
 export const githubLatestDeploy = (config: VaultConfig) =>
   invoke<DeployRunStatus | null>("github_latest_deploy", { config });

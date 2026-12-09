@@ -131,6 +131,9 @@ export function parseExifFromArrayBuffer(buf: ArrayBuffer): SimpleExif {
     return den ? num / den : null;
   };
 
+  // 每种 EXIF 类型占用的字节数（1=BYTE, 2=ASCII, 3=SHORT, 4=LONG, 5=RATIONAL, 7=UNDEFINED, 9=SLONG, 10=SRATIONAL）
+  const TYPE_BYTES: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+
   const parseIfd = (ifdOffset: number) => {
     if (ifdOffset + 2 > view.byteLength) return;
     const entries = view.getUint16(ifdOffset, little);
@@ -138,8 +141,11 @@ export function parseExifFromArrayBuffer(buf: ArrayBuffer): SimpleExif {
       const eOff = ifdOffset + 2 + i * 12;
       if (eOff + 12 > view.byteLength) break;
       const tag = view.getUint16(eOff, little);
+      const type = view.getUint16(eOff + 2, little);
       const count = view.getUint32(eOff + 4, little);
-      const valOff = count > 4 ? tiff + view.getUint32(eOff + 8, little) : eOff + 8;
+      // 是否内联取决于“值总字节数”，不是 count：RATIONAL 单元素 8 字节应走偏移
+      const valueBytes = (TYPE_BYTES[type] || 1) * count;
+      const valOff = valueBytes > 4 ? tiff + view.getUint32(eOff + 8, little) : eOff + 8;
 
       if (tag === 0x0110) out.Model = readAscii(valOff, count);
       else if (tag === 0x8769) parseIfd(tiff + view.getUint32(eOff + 8, little));

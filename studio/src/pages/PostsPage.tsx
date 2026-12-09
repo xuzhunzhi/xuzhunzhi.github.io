@@ -22,7 +22,7 @@ interface UnsavedNewDraft {
 }
 
 export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number }) {
-  const { blog, setBlog, staged, vault, stageFile, confirm, showToast } = useStudio();
+  const { blog, setBlog, staged, vault, stageFile, confirm, showToast, blogEpoch } = useStudio();
   const [search, setSearch] = useState("");
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [selectedFile, setSelectedFile] = useState<string>("");
@@ -45,6 +45,8 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
     }
   });
   const handledAutoCreateRef = useRef<number>(0);
+  // 页面重挂载时以当前 epoch 为基线，只有 store 明确回滚/同步后才复位编辑器
+  const lastBlogEpochRef = useRef(blogEpoch);
 
   // Active editor fields
   const [title, setTitle] = useState("");
@@ -157,7 +159,39 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
   }, [liveDate, activePost?.file]);
 
   useEffect(() => {
-    if (!activePost) return;
+    const epochChanged = lastBlogEpochRef.current !== blogEpoch;
+    if (epochChanged) lastBlogEpochRef.current = blogEpoch;
+
+    if (epochChanged) {
+      // 队列整体回滚/同步后：丢弃当前文件的本地草稿，避免切回时复活已回滚内容
+      const targetFile = selectedFile || activePost?.file || "";
+      try {
+        if (targetFile) localStorage.removeItem(postDraftKey(targetFile));
+        if (/^new-post-[a-z0-9]+\.md$/i.test(targetFile)) {
+          localStorage.removeItem(UNSAVED_NEW_POST_KEY);
+          setRecoverableNewDraft(null);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!activePost) {
+      if (!epochChanged) return;
+      setTitle("");
+      setDesc("");
+      setCategory("");
+      setTags("");
+      setCover("");
+      setDate("");
+      setLiveDate(false);
+      setFileName("");
+      setAutoFileName(false);
+      setMarkdown("");
+      setSelectedFile("");
+      if (wysiwygRef.current) wysiwygRef.current.innerHTML = "<p><br></p>";
+      return;
+    }
     if (selectedFile !== activePost.file) setSelectedFile(activePost.file);
     let nextTitle = activePost.title || "";
     let nextDesc = activePost.description || "";
@@ -167,26 +201,28 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
     let nextDate = activePost.date || nowDateTimeStr();
     let nextMd = activePost.content || "";
     try {
-      const raw = localStorage.getItem(postDraftKey(activePost.file));
-      if (raw) {
-        const d = JSON.parse(raw);
-        if (
-          d &&
-          (d.title !== nextTitle ||
-            d.desc !== nextDesc ||
-            d.category !== nextCat ||
-            (typeof d.tags === "string" && d.tags !== nextTags) ||
-            (typeof d.cover === "string" && d.cover !== nextCover) ||
-            d.markdown !== nextMd)
-        ) {
-          nextTitle = typeof d.title === "string" ? d.title : nextTitle;
-          nextDesc = typeof d.desc === "string" ? d.desc : nextDesc;
-          nextCat = typeof d.category === "string" ? d.category : nextCat;
-          nextTags = typeof d.tags === "string" ? d.tags : nextTags;
-          nextCover = typeof d.cover === "string" ? d.cover : nextCover;
-          nextDate = typeof d.date === "string" ? d.date : nextDate;
-          nextMd = typeof d.markdown === "string" ? d.markdown : nextMd;
-          showToast(`已恢复《${nextTitle || activePost.file}》的本地未保存草稿`);
+      if (!epochChanged) {
+        const raw = localStorage.getItem(postDraftKey(activePost.file));
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (
+            d &&
+            (d.title !== nextTitle ||
+              d.desc !== nextDesc ||
+              d.category !== nextCat ||
+              (typeof d.tags === "string" && d.tags !== nextTags) ||
+              (typeof d.cover === "string" && d.cover !== nextCover) ||
+              d.markdown !== nextMd)
+          ) {
+            nextTitle = typeof d.title === "string" ? d.title : nextTitle;
+            nextDesc = typeof d.desc === "string" ? d.desc : nextDesc;
+            nextCat = typeof d.category === "string" ? d.category : nextCat;
+            nextTags = typeof d.tags === "string" ? d.tags : nextTags;
+            nextCover = typeof d.cover === "string" ? d.cover : nextCover;
+            nextDate = typeof d.date === "string" ? d.date : nextDate;
+            nextMd = typeof d.markdown === "string" ? d.markdown : nextMd;
+            showToast(`已恢复《${nextTitle || activePost.file}》的本地未保存草稿`);
+          }
         }
       }
     } catch {
@@ -206,7 +242,7 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
     if (wysiwygRef.current && !sourceMode) {
       wysiwygRef.current.innerHTML = markdownToHtml(nextMd, resolveUrl);
     }
-  }, [activePost?.file]);
+  }, [activePost?.file, blogEpoch]);
 
   useEffect(() => {
     if (!activePost) return;

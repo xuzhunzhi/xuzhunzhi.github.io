@@ -108,6 +108,8 @@
   </header>
 
   <main class="wrap">
+    <!-- 放在 main 内：PJAX 切页会重新执行，避免 MOMENTS 停留在旧数据导致动态详情错位 -->
+    <script>window.MOMENTS = <%- JSON.stringify(allMoments).replace(/</g, '\\u003c') %>;</script>
     <%- body %>
   </main>
 
@@ -279,7 +281,6 @@
   </div>
 
   <script>
-    var MOMENTS = <%- JSON.stringify(allMoments).replace(/</g, '\\u003c') %>;
     var MOMENT_TAG_LABEL = { note: '随笔', coffee: 'Coffee · 奶茶', teardown: '拆机日志' };
     function escHtml(s){ return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
     function openTimelineMenu(source){
@@ -803,8 +804,11 @@
       }
       if ('serviceWorker' in navigator && location.protocol === 'https:') {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js')
-            .then(function () { return navigator.serviceWorker.ready; })
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+            .then(function (reg) {
+              if (reg.update) reg.update().catch(function () {});
+              return navigator.serviceWorker.ready;
+            })
             .then(prewarm)
             .catch(function () {});
         });

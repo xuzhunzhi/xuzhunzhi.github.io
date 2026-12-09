@@ -57,7 +57,9 @@ hexo.extend.generator.register('straycat_rss_feed', function (locals) {
     var firstLine = text.split(/\r?\n/)[0] || '动态记录';
     var title = dyn.title ? '[动态] ' + dyn.title : '[动态] ' + firstLine.slice(0, 36) + (firstLine.length > 36 ? '…' : '');
     var link = baseUrl + '/dynamics/#moment-' + idx;
-    var imgs = Array.isArray(dyn.images) && dyn.images.length ? dyn.images : (dyn.image ? [dyn.image] : []);
+    var imgs = Array.isArray(dyn.images) && dyn.images.length
+      ? dyn.images
+      : (dyn.image ? String(dyn.image).split('|').filter(Boolean) : []);
     var html = '<p>' + escXml(text).replace(/\r?\n/g, '<br>') + '</p>';
     imgs.forEach(function (src) {
       var abs = /^https?:\/\//i.test(src) ? src : baseUrl + '/' + String(src).replace(/^\/+/, '');

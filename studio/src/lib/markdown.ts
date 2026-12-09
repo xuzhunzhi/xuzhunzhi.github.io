@@ -84,13 +84,28 @@ function escHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
+// 链接协议白名单：只允许 http/https/mailto 与相对路径/锚点，其它协议（javascript:、data: 等）降级为纯文本
+function safeHref(raw: string): string | null {
+  const probe = raw.replace(/[\u0000-\u0020\u007f]+/g, "").toLowerCase();
+  if (!probe) return null;
+  if (/^(https?:|mailto:)/.test(probe)) return raw;
+  if (/^[a-z][a-z0-9+.-]*:/.test(probe)) return null;
+  return raw; // 相对路径 / #锚点 / //host
+}
+
 function inlineMdToHtml(line: string, resolveUrl: (u: string) => string): string {
   let out = escHtml(line);
   out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
     const resolved = resolveUrl(src);
     return `<img src="${escHtml(resolved)}" data-raw-src="${escHtml(src)}" alt="${escHtml(alt)}" loading="lazy" decoding="async" />`;
   });
-  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, url) => {
+    const safe = safeHref(url);
+    // 非法协议降级为纯文本，不生成 <a>
+    if (safe === null) return text;
+    // out 已经过 escHtml；href 不能再转义一次，否则 &amp; 会变成 &amp;amp;
+    return `<a href="${safe}" target="_blank" rel="noopener">${text}</a>`;
+  });
   out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
   out = out.replace(/~~([^~]+)~~/g, "<del>$1</del>");
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");

@@ -3,6 +3,11 @@ name: Deploy Hexo Site
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'studio/**'
+      - '.github/workflows/build-studio.yml'
+      - 'docs/**'
+      - 'AGENTS.md'
   workflow_dispatch:
 
 # 允许部署到 GitHub Pages

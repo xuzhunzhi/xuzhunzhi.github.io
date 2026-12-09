@@ -67,7 +67,7 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
     if (!items.length) return;
     const ok = await confirm({
       title: `清空全部 ${items.length} 项待推送更改？`,
-      message: "清空后所有尚未推送到 GitHub 的改动都将丢弃，无法恢复。",
+      message: "清空后未推送的本地改动会丢失；若已同步，界面将回滚到最近一次同步的状态。",
       confirmText: "确认清空",
     });
     if (ok) {
@@ -77,10 +77,13 @@ export function StagingModal({ open, onClose }: { open: boolean; onClose: () => 
   };
 
   const handleUnstage = async (path: string) => {
+    const isPost = path.startsWith("source/_posts/") || path.startsWith("source/_drafts/");
     const ok = await confirm({
-      title: "撤销此项更改？",
-      message: `将从待推送队列中移除 ${path} 的改动。`,
-      confirmText: "确认撤销",
+      title: isPost ? "回滚全部文章改动？" : "撤销此项更改？",
+      message: isPost
+        ? `文章文件常成对出现（重命名 = 旧文件删除 + 新文件写入），单独撤销一半会留下真实删除。将回滚全部文章改动（含重命名配对），并同时移除 ${path} 等文章相关队列项。`
+        : `将从待推送队列中移除 ${path} 的改动，界面恢复到最近一次同步的状态。`,
+      confirmText: isPost ? "回滚文章" : "确认撤销",
     });
     if (ok) unstageFile(path);
   };

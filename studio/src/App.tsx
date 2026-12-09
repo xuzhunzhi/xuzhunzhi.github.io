@@ -131,9 +131,9 @@ function StudioShell() {
   const handleSync = async () => {
     if (stagedCount > 0) {
       const ok = await confirm({
-        title: "同步远端将刷新当前数据",
-        message: `待推送队列中还有 ${stagedCount} 项未推送更改，确认继续从 GitHub 拉取吗？`,
-        confirmText: "继续同步",
+        title: "同步将丢弃未推送更改",
+        message: `队列中 ${stagedCount} 项未推送更改将被丢弃，且无法恢复。确认继续？`,
+        confirmText: "丢弃并同步",
         danger: false,
       });
       if (!ok) return;

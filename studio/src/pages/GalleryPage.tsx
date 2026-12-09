@@ -82,8 +82,10 @@ export function GalleryPage() {
     const album = currentAlbums[aIdx];
     const folder = (album.name || "album").replace(/[\\/:*?"<>|]+/g, "_");
     const newPhotos = [...album.images];
+    const stamp = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
-    for (const f of files) {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
       const buf = await f.arrayBuffer();
       const exif = parseExifFromArrayBuffer(buf);
       const exifParts = [
@@ -99,7 +101,7 @@ export function GalleryPage() {
           : todayDateStr();
       const { dataUrl, ext } = await compressImageAsWebp(f, 1800, 0.84);
       const { dataUrl: thumbUrl, ext: thumbExt } = await compressImageAsWebp(f, 640, 0.76);
-      const safeName = replaceImageExt(f.name, ext);
+      const safeName = replaceImageExt(`${stamp}_${i}_${f.name || "photo"}`, ext);
       const thumbName = safeName.replace(/\.[^.]+$/, `.thumb.${thumbExt}`);
       const pubPath = `/images/${folder}/${safeName}`;
       const thumbPath = `/images/${folder}/${thumbName}`;
