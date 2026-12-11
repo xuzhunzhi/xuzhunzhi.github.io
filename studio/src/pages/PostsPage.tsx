@@ -6,6 +6,109 @@ import { compressImageAsWebp, replaceImageExt, resolveBlogAssetUrl } from "../li
 import { nowDateTimeStr } from "../lib/time";
 import type { CollectionItem, PostItem } from "../types/blog";
 
+const isListElement = (el: Element | null): el is HTMLElement =>
+  Boolean(el && (el.tagName === "UL" || el.tagName === "OL"));
+
+const directSubList = (li: HTMLElement): HTMLElement | null =>
+  (Array.from(li.children).find(
+    (c) => c.tagName === "UL" || c.tagName === "OL"
+  ) as HTMLElement | undefined) ?? null;
+
+const listItemText = (li: HTMLElement) =>
+  (li.textContent || "").replace(/[\u200B\u00A0]/g, " ").trim();
+
+const placeCaretAtStart = (el: HTMLElement) => {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  const first = el.firstElementChild;
+  if (first && first.tagName === "INPUT") {
+    range.setStartAfter(first);
+    range.collapse(true);
+    const t = first.nextSibling;
+    if (t && t.nodeType === Node.TEXT_NODE && (t as Text).data.startsWith(" ")) {
+      range.setStart(t, 1);
+    }
+  } else {
+    range.selectNodeContents(el);
+    range.collapse(true);
+  }
+  sel.removeAllRanges();
+  sel.addRange(range);
+};
+
+const insertSiblingListItem = (li: HTMLElement) => {
+  const next = document.createElement("li");
+  if (li.classList.contains("task-item")) {
+    next.className = "task-item";
+    next.innerHTML = '<input type="checkbox" /> <br />';
+  } else {
+    next.innerHTML = "<br />";
+  }
+  li.parentNode?.insertBefore(next, li.nextSibling);
+  placeCaretAtStart(next);
+};
+
+const caretAtEndOfOwnText = (li: HTMLElement, sel: Selection) => {
+  if (!sel.rangeCount) return false;
+  const range = sel.getRangeAt(0);
+  const sub = directSubList(li);
+  const tail = document.createRange();
+  try {
+    tail.setStart(range.startContainer, range.startOffset);
+    if (sub) tail.setEndBefore(sub);
+    else tail.selectNodeContents(li);
+  } catch {
+    return false;
+  }
+  return tail.toString().replace(/[\u200B\u00A0\s]/g, "") === "";
+};
+
+const exitListToParagraph = (li: HTMLElement) => {
+  const parent: Element | null = li.parentElement;
+  const list = isListElement(parent) ? parent : parent?.closest("ul, ol") ?? null;
+  const p = document.createElement("p");
+  p.innerHTML = "<br />";
+  li.remove();
+  const listParent = list?.parentNode ?? null;
+  if (list && listParent) {
+    listParent.insertBefore(p, list.nextSibling);
+    if (!list.children.length) list.remove();
+  } else if (parent?.parentNode) {
+    parent.parentNode.insertBefore(p, parent.nextSibling);
+  }
+  placeCaretAtStart(p);
+};
+
+const handleEmptyListItem = (li: HTMLElement) => {
+  // 1) 同层后面还有项：删掉空项，光标到下一项（列表保持完整）
+  const next = li.nextElementSibling;
+  if (next && next.tagName === "LI") {
+    li.remove();
+    placeCaretAtStart(next as HTMLElement);
+    return;
+  }
+  // 2) 嵌套列表：提升一级到宿主 li 之后（Typora 行为）
+  const parent = li.parentElement;
+  const ownerLi = parent && parent.tagName === "LI" ? parent : parent?.closest("li") ?? null;
+  if (ownerLi) {
+    const outer = ownerLi.parentElement;
+    if (isListElement(outer)) {
+      outer.insertBefore(li, ownerLi.nextSibling);
+      if (isListElement(parent) && !parent.children.length) parent.remove();
+      placeCaretAtStart(li);
+      return;
+    }
+  }
+  // 3) 顶层空项但带子列表：在子列表之后新开一项，别删掉子列表
+  if (directSubList(li)) {
+    insertSiblingListItem(li);
+    return;
+  }
+  // 4) 顶层末项：退出列表
+  exitListToParagraph(li);
+};
+
 const postDraftKey = (file: string) => `straycat_draft_post_v1::${file}`;
 const UNSAVED_NEW_POST_KEY = "straycat_unsaved_new_post_v1";
 
@@ -149,6 +252,17 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
   };
 
   const resolveUrl = (u: string) => resolveBlogAssetUrl(u, staged, vault);
+
+  // Chromium/WebView2 默认段落分隔符是 div：在标题、引用等块后按 Enter 会生成 <div>，
+  // 而编辑器只给 <p> 设了段间距，视觉上就成了"只换行"。统一成 <p>。
+  // 注意：这是 document 级设置，全应用只有这一个 contentEditable。
+  useEffect(() => {
+    try {
+      document.execCommand("defaultParagraphSeparator", false, "p");
+    } catch {
+      // 老 WebView 不支持时忽略，靠 CSS 兜底
+    }
+  }, []);
 
   useEffect(() => {
     if (!liveDate || !activePost) return;
@@ -1096,36 +1210,22 @@ export function PostsPage({ autoCreateToken = 0 }: { autoCreateToken?: number })
         sel.anchorNode.nodeType === Node.ELEMENT_NODE
           ? (sel.anchorNode as HTMLElement)
           : sel.anchorNode.parentElement;
-      const li = anchorEl?.closest("li");
-      // 空列表项按 Enter（即双击 Enter）退出当前列表层级
+      const li = anchorEl?.closest("li") as HTMLElement | null;
+      // 空列表项按 Enter（即双击 Enter）退出 / 提升当前列表层级
       if (li) {
-        const liText = (li.textContent || "").replace(/\u200B/g, "").trim();
-        const hasSubList = Boolean(li.querySelector("ul, ol"));
-        if (!liText && !hasSubList) {
+        const liText = listItemText(li);
+        const hasMedia = Boolean(li.querySelector("img, table, pre, hr"));
+        if (!liText && !hasMedia) {
           e.preventDefault();
-          const parentList = li.parentElement;
-          const isNested = Boolean(parentList?.parentElement?.closest("li, ul, ol"));
-          if (isNested) {
-            document.execCommand("outdent");
-          } else {
-            // 顶层空列表项：直接跳出列表并新建普通段落
-            const p = document.createElement("p");
-            p.innerHTML = "<br />";
-            if (parentList && parentList.parentNode) {
-              if (li.nextElementSibling) {
-                document.execCommand("outdent");
-              } else {
-                li.remove();
-                parentList.parentNode.insertBefore(p, parentList.nextSibling);
-                if (!parentList.children.length) parentList.remove();
-                const range = document.createRange();
-                range.setStart(p, 0);
-                range.collapse(true);
-                sel.removeAllRanges();
-                sel.addRange(range);
-              }
-            }
-          }
+          handleEmptyListItem(li);
+          setDraftTick((n) => n + 1);
+          return;
+        }
+        // 光标在本项文本末尾且本项带子列表：手动新开兄弟项。
+        // 否则 Chromium 会把子列表搬进新项，连续 Enter 永远退不出列表。
+        if (directSubList(li) && isListElement(li.parentElement) && caretAtEndOfOwnText(li, sel)) {
+          e.preventDefault();
+          insertSiblingListItem(li);
           setDraftTick((n) => n + 1);
           return;
         }

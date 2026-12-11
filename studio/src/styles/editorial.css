@@ -479,6 +479,10 @@ input:focus, textarea:focus { border-color: rgba(212, 162, 78, 0.55); }
 .wysiwyg-surface h3 { font-size: 17px; font-weight: 600; color: var(--text-p); margin: 16px 0 6px; }
 .wysiwyg-surface h4 { font-size: 15px; font-weight: 600; color: var(--text-p); margin: 14px 0 4px; }
 .wysiwyg-surface p { margin-bottom: 12px; }
+
+/* WebView2 在标题/引用后按 Enter 会生成 div；粘贴的 HTML 也可能是 div。
+   只给直接子级补段间距，避免嵌套 div 叠加。 */
+.wysiwyg-surface > div { margin-bottom: 12px; }
 .wysiwyg-surface blockquote { border-left: 2px solid var(--accent); padding: 4px 0 4px 14px; color: var(--text-m); margin: 12px 0; }
 .wysiwyg-surface ul, .wysiwyg-surface ol { padding-left: 22px; margin-bottom: 12px; }
 .wysiwyg-surface ul ul, .wysiwyg-surface ol ol, .wysiwyg-surface ul ol, .wysiwyg-surface ol ul { margin: 4px 0; }
