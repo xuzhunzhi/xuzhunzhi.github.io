@@ -6,6 +6,7 @@
   (siteMeta.coffeeLogs || []).forEach(function(log){
     dyn.push({
       tag: 'coffee',
+      subType: log.type === 'milk-tea' ? 'milk-tea' : 'coffee',
       title: (log.type === 'milk-tea' ? '奶茶 · ' : 'Coffee · ') + (log.name || '饮品记录'),
       text: log.note || '',
       date: log.date || '',
@@ -22,38 +23,77 @@
     });
   });
 
-  var counts = { all: dyn.length, note: 0, coffee: 0, teardown: 0 };
+  function momentImages(d){
+    return d.images && d.images.length ? d.images : (d.image ? String(d.image).split('|').filter(Boolean) : []);
+  }
+  function parseDateKey(raw){
+    var m = String(raw || '').match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (!m) return '';
+    return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  }
+  function detectDrinkSub(d){
+    if (d.subType) return d.subType;
+    var hay = String(d.title || '') + ' ' + String(d.text || '');
+    return /奶茶|奶绿|鲜奶茶|果茶|轻乳茶|喜茶|霸王茶姬|茶颜|一点点|古茗|茶百道|奈雪|沪上阿姨|书亦|CoCo/i.test(hay) ? 'milk-tea' : 'coffee';
+  }
+
+  var counts = { note: 0, coffee: 0, teardown: 0 };
   var tagOrder = ['note', 'coffee', 'teardown'];
   var dynMonths = {}, dynamicCalendarDays = {};
+  var calendarPayloads = { coffee: [], teardown: [] };
+
   dyn.forEach(function(d, i){
     var t = d.tag || 'note';
     if (counts[t] === undefined) { counts[t] = 0; tagOrder.push(t); }
     counts[t]++;
-    var raw = String(d.date || ''), key = raw.slice(0, 7) || '未分类', day = raw.slice(8, 10).replace(/^0/, '') || '—';
-    if (typeof dynMonths[key] === 'undefined') dynMonths[key] = i;
-    if (/^\d{4}-\d{2}$/.test(key) && /^\d+$/.test(day)) {
-      if (!dynamicCalendarDays[key]) dynamicCalendarDays[key] = {};
-      if (!dynamicCalendarDays[key][day]) dynamicCalendarDays[key][day] = { count: 0, target: 'moment-' + i };
-      dynamicCalendarDays[key][day].count++;
+
+    var dateKey = parseDateKey(d.date);
+    var monthKey = dateKey ? dateKey.slice(0, 7) : '未分类';
+    var dayNum = dateKey ? String(parseInt(dateKey.slice(8, 10), 10)) : '';
+    var ims = momentImages(d);
+
+    if (t === 'coffee' || t === 'teardown') {
+      calendarPayloads[t].push({
+        idx: i,
+        tag: t,
+        sub: t === 'coffee' ? detectDrinkSub(d) : 'teardown',
+        date: String(d.date || ''),
+        dateKey: dateKey,
+        title: String(d.title || ''),
+        text: String(d.text || ''),
+        cover: ims[0] || '',
+        imageCount: ims.length
+      });
+    } else {
+      if (typeof dynMonths[monthKey] === 'undefined') dynMonths[monthKey] = i;
+      if (/^\d{4}-\d{2}$/.test(monthKey) && /^\d+$/.test(dayNum)) {
+        if (!dynamicCalendarDays[monthKey]) dynamicCalendarDays[monthKey] = {};
+        if (!dynamicCalendarDays[monthKey][dayNum]) dynamicCalendarDays[monthKey][dayNum] = { count: 0, target: 'moment-' + i };
+        dynamicCalendarDays[monthKey][dayNum].count++;
+      }
     }
   });
-  function momentImages(d){ return d.images && d.images.length ? d.images : (d.image ? String(d.image).split('|').filter(Boolean) : []); }
 %>
 <section class="hero">
   <h1 class="hero-title">Late-Night <em>Notes</em></h1>
-  <p class="hero-sub">没头没尾的碎碎念、喝过的 Coffee / 奶茶，还有拆机清灰的日常碎片。</p>
+  <p class="hero-sub">随笔碎片单独成流，Coffee / 奶茶与拆机日志收进各自的年度热力图与月历照片墙。</p>
 </section>
 
-<div class="dyn-filter-bar" role="tablist" aria-label="动态分类筛选">
-  <button type="button" class="dyn-filter-btn active" data-dyn-filter="all">全部 <small><%= counts.all %></small></button>
-  <% tagOrder.forEach(function(tk){ %>
-    <button type="button" class="dyn-filter-btn" data-dyn-filter="<%= tk %>"><%= tagLabels[tk] || tk %> <small><%= counts[tk] || 0 %></small></button>
+<div class="dyn-filter-bar" role="tablist" aria-label="动态视图切换">
+  <% tagOrder.forEach(function(tk, idx){ %>
+    <button
+      type="button"
+      role="tab"
+      class="dyn-filter-btn<%= idx === 0 ? ' active' : '' %>"
+      aria-selected="<%= idx === 0 ? 'true' : 'false' %>"
+      data-dyn-filter="<%= tk %>"
+    ><%= tagLabels[tk] || tk %> <small><%= counts[tk] || 0 %></small></button>
   <% }) %>
 </div>
 
-<div class="archive-timeline-layout dynamics-timeline-layout">
-  <aside class="archive-timeline-index" aria-label="动态时间线目录">
-    <button type="button" class="archive-timeline-index-label" onclick="openArchiveTimelineCalendar(DYNAMIC_CALENDAR_DATA)" aria-label="打开动态时间线日历"><span class="timeline-index-glyph" aria-hidden="true">▦</span><span>时间目录</span></button>
+<div class="archive-timeline-layout dynamics-timeline-layout" id="dynNoteLayout">
+  <aside class="archive-timeline-index" aria-label="随笔时间线目录">
+    <button type="button" class="archive-timeline-index-label" onclick="openArchiveTimelineCalendar(DYNAMIC_CALENDAR_DATA)" aria-label="打开随笔时间线日历"><span class="timeline-index-glyph" aria-hidden="true">▦</span><span>时间目录</span></button>
     <nav>
       <% Object.keys(dynMonths).sort(function(a,b){return b.localeCompare(a);}).forEach(function(key,index){ var target='moment-'+dynMonths[key]; %><a href="#<%= target %>" data-target="<%= target %>"<% if(/^\d{4}-\d{2}$/.test(key)){ %> data-month="<%= key %>" onclick="event.preventDefault();openArchiveTimelineCalendar(DYNAMIC_CALENDAR_DATA,this.getAttribute('data-month'))"<% } %><% if(index===0){ %> class="active" aria-current="location"<% } %>><%= key==='未分类'?key:key.replace('-', ' 年 ')+' 月' %></a><% }); %>
     </nav>
@@ -62,11 +102,12 @@
   <% if(dyn.length){ %>
     <% dyn.forEach(function(d,i){
       var tag = d.tag || 'note';
+      var isCalendarTag = (tag === 'coffee' || tag === 'teardown');
       var ims = momentImages(d);
       var layout = ims.length<=1?1:(ims.length<=2?2:(ims.length<=3?3:(ims.length<=4?4:(ims.length<=6?6:9))));
       var needsMore = String(d.text||'').split(/\r?\n/).length>6 || String(d.text||'').length>180;
     %>
-      <article class="moment" id="moment-<%= i %>" data-tag="<%= tag %>" onclick="openMoment(<%= i %>)">
+      <article class="moment<%= isCalendarTag ? ' is-hidden' : '' %>" id="moment-<%= i %>" data-tag="<%= tag %>" onclick="openMoment(<%= i %>)">
         <div class="moment-head">
           <div class="moment-author-wrap">
             <img class="moment-avatar" src="/images/avatar.webp" alt="<%= authorDisplayName %>" loading="lazy" decoding="async">
@@ -89,37 +130,584 @@
         <div class="moment-comments" id="moment-comments-<%= i %>" onclick="event.stopPropagation()"><div class="moment-comments-title">评论 / Comments</div></div>
       </article>
     <% }) %>
-    <p class="empty" id="dynFilterEmpty" style="display:none">这个分类下暂时还没有记录。</p>
+    <p class="empty" id="dynFilterEmpty" style="display:<%= counts.note ? 'none' : 'block' %>">这个分类下暂时还没有记录。</p>
   <% }else{ %><p class="empty">还没有动态，等流浪猫慢慢写。</p><% } %>
   </div>
 </div>
 
+<section class="dcal-stage" id="dynCalendarStage" hidden aria-live="polite"></section>
+
 <script>
 var DYNAMIC_CALENDAR_DATA={kind:'dynamic',months:<%- JSON.stringify(dynamicCalendarDays).replace(/</g, '\\u003c') %>};
+var DYN_CALENDAR_BOARDS=<%- JSON.stringify(calendarPayloads).replace(/</g, '\\u003c') %>;
 (function(){
-  var filterBtns=Array.prototype.slice.call(document.querySelectorAll('[data-dyn-filter]'));
-  var items=Array.prototype.slice.call(document.querySelectorAll('#momentFeed .moment'));
-  var emptyEl=document.getElementById('dynFilterEmpty');
-  function applyFilter(tag){
-    var shown=0;
-    filterBtns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-dyn-filter')===tag); });
-    items.forEach(function(el){
-      var match = (tag==='all') || (el.getAttribute('data-tag')===tag);
-      el.classList.toggle('is-hidden', !match);
-      if(match) shown++;
-    });
-    if(emptyEl) emptyEl.style.display = shown ? 'none' : 'block';
+  if (typeof window.__dynPageCleanup === 'function') {
+    window.__dynPageCleanup();
+    window.__dynPageCleanup = null;
   }
-  filterBtns.forEach(function(b){ b.addEventListener('click',function(){ applyFilter(b.getAttribute('data-dyn-filter')); }); });
-  var initHash = String(location.hash||'').replace(/^#/,'');
-  if(initHash==='coffee' || initHash==='teardown' || initHash==='note') applyFilter(initHash);
 
-  var root=document.querySelector('.dynamics-timeline-layout');if(!root)return;
-  var sections=Array.prototype.slice.call(root.querySelectorAll('.moment')),links=Array.prototype.slice.call(root.querySelectorAll('.archive-timeline-index a'));
-  if(!sections.length||!links.length)return;
-  function active(id){links.forEach(function(link){var on=link.getAttribute('data-target')===id;link.classList.toggle('active',on);if(on)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});}
-  function update(){var current=sections[0],marker=Math.min(180,window.innerHeight*.28);sections.forEach(function(section){if(!section.classList.contains('is-hidden')&&section.getBoundingClientRect().top<=marker)current=section;});if(current)active(current.id);}
-  links.forEach(function(link){link.addEventListener('click',function(){active(link.getAttribute('data-target'));});});
-  window.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);update();
+  var filterBtns = Array.prototype.slice.call(document.querySelectorAll('[data-dyn-filter]'));
+  var items = Array.prototype.slice.call(document.querySelectorAll('#momentFeed .moment'));
+  var emptyEl = document.getElementById('dynFilterEmpty');
+  var noteLayout = document.getElementById('dynNoteLayout');
+  var calStage = document.getElementById('dynCalendarStage');
+
+  var BOARD_META = {
+    coffee: {
+      kicker: 'COFFEE & MILK TEA ARCHIVE',
+      title: 'Coffee · 奶茶日历',
+      unit: '杯',
+      emptyHint: '还没有喝饮品的打卡记录，在 Straycat Studio 新增 coffee 标签动态后会自动点亮这里。',
+      statLabels: ['累计杯数', '本月杯数', '打卡天数']
+    },
+    teardown: {
+      kicker: 'TEARDOWN & REPAIR LOG',
+      title: '拆机日志日历',
+      unit: '单',
+      emptyHint: '还没有拆机与清灰记录，在 Straycat Studio 新增 teardown 标签动态后会自动点亮这里。',
+      statLabels: ['累计单数', '本年单数', '最近一单']
+    }
+  };
+
+  var EN_MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  var WEEK_LABELS = ['一','二','三','四','五','六','日'];
+  var now = new Date();
+  var todayKey = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+
+  var boardState = {
+    coffee: { year: 0, month: '', selectedDay: '' },
+    teardown: { year: 0, month: '', selectedDay: '' }
+  };
+
+  function esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function plainSummary(item){
+    var title = String(item.title || '').trim();
+    if (title) return title;
+    var firstLine = String(item.text || '').replace(/[#>*`~\[\]]/g, '').trim().split(/\r?\n/)[0] || '';
+    return firstLine || '未命名记录';
+  }
+
+  function indexBoard(tag){
+    var list = (DYN_CALENDAR_BOARDS && DYN_CALENDAR_BOARDS[tag]) || [];
+    var byDate = {}, byMonth = {}, yearsMap = {}, dated = [];
+    list.forEach(function(item){
+      if (!item.dateKey) return;
+      dated.push(item);
+      var mk = item.dateKey.slice(0, 7);
+      var y = parseInt(item.dateKey.slice(0, 4), 10);
+      if (!byDate[item.dateKey]) byDate[item.dateKey] = [];
+      byDate[item.dateKey].push(item);
+      if (!byMonth[mk]) byMonth[mk] = [];
+      byMonth[mk].push(item);
+      yearsMap[y] = true;
+    });
+    dated.sort(function(a, b){ return b.dateKey.localeCompare(a.dateKey) || b.date.localeCompare(a.date); });
+    yearsMap[now.getFullYear()] = true;
+    var years = Object.keys(yearsMap).map(Number).sort(function(a, b){ return b - a; });
+    var activeMonths = Object.keys(byMonth).sort(function(a, b){ return b.localeCompare(a); });
+    return {
+      list: list,
+      dated: dated,
+      byDate: byDate,
+      byMonth: byMonth,
+      years: years,
+      activeMonths: activeMonths,
+      latestDate: dated.length ? dated[0].dateKey : '',
+      latestMonth: activeMonths.length ? activeMonths[0] : (now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2))
+    };
+  }
+
+  function ensureBoardInit(tag, data){
+    var st = boardState[tag];
+    if (!st.month) st.month = data.latestMonth;
+    if (!st.year) st.year = parseInt(st.month.slice(0, 4), 10) || now.getFullYear();
+    return st;
+  }
+
+  function heatLevel(count){
+    if (!count) return 0;
+    if (count === 1) return 1;
+    if (count === 2) return 2;
+    if (count === 3) return 3;
+    return 4;
+  }
+
+  function buildHeatmapHtml(tag, data, st){
+    var year = st.year;
+    var jan1 = new Date(year, 0, 1);
+    var dec31 = new Date(year, 11, 31);
+    var startPad = (jan1.getDay() + 6) % 7;
+    var totalDays = Math.round((dec31 - jan1) / 86400000) + 1;
+    var totalWeeks = Math.ceil((startPad + totalDays) / 7);
+    var yearCount = 0;
+    var monthStarts = {};
+
+    var cells = [];
+    for (var p = 0; p < startPad; p++) {
+      cells.push('<span class="dcal-hm-cell is-pad" aria-hidden="true"></span>');
+    }
+    for (var d = 0; d < totalDays; d++) {
+      var cur = new Date(year, 0, 1 + d);
+      var m = cur.getMonth() + 1;
+      var day = cur.getDate();
+      var mk = year + '-' + ('0' + m).slice(-2);
+      var dk = mk + '-' + ('0' + day).slice(-2);
+      var col = Math.floor((startPad + d) / 7) + 1;
+      if (day === 1) monthStarts[m] = { col: col, mk: mk };
+
+      var entries = data.byDate[dk] || [];
+      var cnt = entries.length;
+      yearCount += cnt;
+      var lvl = heatLevel(cnt);
+      var isSelectedMonth = (mk === st.month);
+      var isSelectedDay = (dk === st.selectedDay);
+      var subClass = '';
+      if (tag === 'coffee' && cnt > 0) {
+        var allMilkTea = entries.every(function(e){ return e.sub === 'milk-tea'; });
+        if (allMilkTea) subClass = ' is-rose';
+      }
+      var tip = dk + (cnt ? (' · ' + cnt + ' 条：' + entries.map(plainSummary).slice(0, 2).join(' / ')) : ' · 无记录');
+      cells.push(
+        '<button type="button" class="dcal-hm-cell' + subClass + (isSelectedMonth ? ' in-month' : '') + (isSelectedDay ? ' is-selected' : '') + '" data-level="' + lvl + '" data-hm-date="' + dk + '" data-hm-month="' + mk + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '"></button>'
+      );
+    }
+    var endPad = totalWeeks * 7 - (startPad + totalDays);
+    for (var e = 0; e < endPad; e++) {
+      cells.push('<span class="dcal-hm-cell is-pad" aria-hidden="true"></span>');
+    }
+
+    var monthRow = [];
+    for (var mm = 1; mm <= 12; mm++) {
+      var info = monthStarts[mm];
+      if (!info) continue;
+      var hasInMonth = !!(data.byMonth[info.mk] && data.byMonth[info.mk].length);
+      monthRow.push(
+        '<button type="button" class="dcal-hm-month' + (info.mk === st.month ? ' active' : '') + (hasInMonth ? ' has-data' : '') + '" style="grid-column:' + info.col + '" data-jump-month="' + info.mk + '">' + mm + '月</button>'
+      );
+    }
+
+    var yearBtns = data.years.map(function(y){
+      return '<button type="button" class="dcal-year-btn' + (y === year ? ' active' : '') + '" data-cal-year="' + y + '">' + y + '</button>';
+    }).join('');
+
+    var meta = BOARD_META[tag];
+    return ''
+      + '<div class="dcal-heatmap-card">'
+      + '  <div class="dcal-hm-head">'
+      + '    <div class="dcal-hm-left">'
+      + '      <div class="dcal-year-switch" role="group" aria-label="年份切换">' + yearBtns + '</div>'
+      + '      <span class="dcal-hm-summary">' + year + ' 年共 <strong>' + yearCount + '</strong> ' + meta.unit + '记录 · 点击月份或色块联动下方月历</span>'
+      + '    </div>'
+      + '    <div class="dcal-hm-legend" aria-hidden="true">'
+      + '      <span>少</span>'
+      + '      <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>'
+      + '      <span>多</span>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="dcal-hm-scroll">'
+      + '    <div class="dcal-hm-months" style="grid-template-columns:repeat(' + totalWeeks + ',1fr)">' + monthRow.join('') + '</div>'
+      + '    <div class="dcal-hm-body">'
+      + '      <div class="dcal-hm-weekdays" aria-hidden="true"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span>日</span></div>'
+      + '      <div class="dcal-hm-grid" style="grid-template-columns:repeat(' + totalWeeks + ',1fr)">' + cells.join('') + '</div>'
+      + '    </div>'
+      + '  </div>'
+      + '</div>';
+  }
+
+  function buildDayDrawerHtml(dayKey, entries){
+    if (!dayKey || !entries || !entries.length) return '';
+    var cards = entries.map(function(item){
+      var thumb = item.cover
+        ? '<img class="dcal-drawer-thumb" src="' + esc(item.cover) + '" alt="" loading="lazy" decoding="async">'
+        : '<div class="dcal-drawer-thumb is-text"><span>' + esc(item.tag === 'coffee' ? (item.sub === 'milk-tea' ? 'TEA' : 'CAF') : 'LOG') + '</span></div>';
+      var excerpt = String(item.text || '').replace(/\s+/g, ' ').trim();
+      var timePart = item.date.length > 10 ? item.date.slice(11, 16) : '';
+      return ''
+        + '<button type="button" class="dcal-drawer-item" data-open-moment="' + item.idx + '">'
+        +    thumb
+        + '  <div class="dcal-drawer-info">'
+        + '    <div class="dcal-drawer-meta">'
+        + '      <span class="dcal-drawer-title">' + esc(plainSummary(item)) + '</span>'
+        +        (timePart ? '<time>' + esc(timePart) + '</time>' : '')
+        + '    </div>'
+        +      (excerpt && excerpt !== plainSummary(item) ? '<p class="dcal-drawer-text">' + esc(excerpt) + '</p>' : '')
+        + '  </div>'
+        + '  <span class="dcal-drawer-arrow" aria-hidden="true">→</span>'
+        + '</button>';
+    }).join('');
+
+    return ''
+      + '<div class="dcal-day-drawer" id="dcalDayDrawer">'
+      + '  <div class="dcal-drawer-head">'
+      + '    <span>' + esc(dayKey) + ' · 当日共 ' + entries.length + ' 条记录</span>'
+      + '    <button type="button" class="dcal-drawer-close" data-close-drawer>收起</button>'
+      + '  </div>'
+      + '  <div class="dcal-drawer-list">' + cards + '</div>'
+      + '</div>';
+  }
+
+  function buildMonthGridHtml(tag, data, st){
+    var parts = st.month.split('-');
+    var year = parseInt(parts[0], 10);
+    var month = parseInt(parts[1], 10);
+    var totalDays = new Date(year, month, 0).getDate();
+    var firstOffset = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+    var totalCells = Math.ceil((firstOffset + totalDays) / 7) * 7;
+
+    var cells = [];
+    for (var i = 0; i < firstOffset; i++) {
+      cells.push('<div class="dcal-cell is-out" aria-hidden="true"></div>');
+    }
+    for (var d = 1; d <= totalDays; d++) {
+      var dk = st.month + '-' + ('0' + d).slice(-2);
+      var entries = data.byDate[dk] || [];
+      var isToday = (dk === todayKey);
+      var isSelected = (dk === st.selectedDay);
+
+      if (!entries.length) {
+        cells.push(
+          '<div class="dcal-cell is-empty' + (isToday ? ' is-today' : '') + '">'
+          + '  <span class="dcal-day-num">' + ('0' + d).slice(-2) + '</span>'
+          + '</div>'
+        );
+        continue;
+      }
+
+      var primary = entries.find(function(e){ return !!e.cover; }) || entries[0];
+      var hasPhoto = !!primary.cover;
+      var subTone = (tag === 'coffee' && primary.sub === 'milk-tea') ? ' is-rose' : '';
+      var label = plainSummary(primary);
+      var excerpt = String(primary.text || '').replace(/\s+/g, ' ').trim();
+      var actionAttr = entries.length === 1
+        ? 'data-open-moment="' + entries[0].idx + '"'
+        : 'data-open-day="' + dk + '"';
+
+      cells.push(
+        '<button type="button" class="dcal-cell is-filled' + (hasPhoto ? ' has-photo' : ' is-text-only') + subTone + (isToday ? ' is-today' : '') + (isSelected ? ' is-selected' : '') + '" ' + actionAttr + ' aria-label="' + esc(dk + ' ' + label) + '">'
+        + (hasPhoto ? '<img class="dcal-cell-bg" src="' + esc(primary.cover) + '" alt="" loading="lazy" decoding="async"><span class="dcal-cell-scrim" aria-hidden="true"></span>' : '')
+        + '  <div class="dcal-cell-top">'
+        + '    <span class="dcal-day-num">' + ('0' + d).slice(-2) + '</span>'
+        + '    <div class="dcal-cell-badges">'
+        +        (tag === 'coffee' ? '<span class="dcal-sub-dot' + (primary.sub === 'milk-tea' ? ' is-rose' : '') + '" title="' + (primary.sub === 'milk-tea' ? '奶茶' : 'Coffee') + '"></span>' : '')
+        +        (entries.length > 1 ? '<span class="dcal-multi-badge">+' + entries.length + '</span>' : (primary.imageCount > 1 ? '<span class="dcal-multi-badge">' + primary.imageCount + 'P</span>' : ''))
+        + '    </div>'
+        + '  </div>'
+        + '  <div class="dcal-cell-foot">'
+        + '    <span class="dcal-cell-title">' + esc(label) + '</span>'
+        +      (!hasPhoto && excerpt && excerpt !== label ? '<span class="dcal-cell-excerpt">' + esc(excerpt) + '</span>' : '')
+        + '  </div>'
+        + '</button>'
+      );
+    }
+    for (var tail = firstOffset + totalDays; tail < totalCells; tail++) {
+      cells.push('<div class="dcal-cell is-out" aria-hidden="true"></div>');
+    }
+
+    var quickMonths = data.activeMonths.slice(0, 6).map(function(mk){
+      return '<button type="button" class="dcal-quick-month' + (mk === st.month ? ' active' : '') + '" data-jump-month="' + mk + '">' + mk + '</button>';
+    }).join('');
+
+    var monthEntries = data.byMonth[st.month] || [];
+    var mobileCards = monthEntries.length
+      ? monthEntries.map(function(item){
+          var thumb = item.cover
+            ? '<img class="dcal-drawer-thumb" src="' + esc(item.cover) + '" alt="" loading="lazy" decoding="async">'
+            : '<div class="dcal-drawer-thumb is-text"><span>' + esc(item.dateKey.slice(8, 10)) + '</span></div>';
+          var excerpt = String(item.text || '').replace(/\s+/g, ' ').trim();
+          return ''
+            + '<button type="button" class="dcal-drawer-item" data-open-moment="' + item.idx + '">'
+            +    thumb
+            + '  <div class="dcal-drawer-info">'
+            + '    <div class="dcal-drawer-meta">'
+            + '      <span class="dcal-drawer-title">' + esc(plainSummary(item)) + '</span>'
+            + '      <time>' + esc(item.dateKey) + '</time>'
+            + '    </div>'
+            +      (excerpt && excerpt !== plainSummary(item) ? '<p class="dcal-drawer-text">' + esc(excerpt) + '</p>' : '')
+            + '  </div>'
+            + '  <span class="dcal-drawer-arrow" aria-hidden="true">→</span>'
+            + '</button>';
+        }).join('')
+      : '<p class="dcal-month-empty">' + year + ' 年 ' + month + ' 月没有记录。</p>';
+
+    var selectedEntries = st.selectedDay ? (data.byDate[st.selectedDay] || []) : [];
+    var drawerHtml = selectedEntries.length > 1 ? buildDayDrawerHtml(st.selectedDay, selectedEntries) : '';
+
+    return ''
+      + '<div class="dcal-month-card">'
+      + '  <div class="dcal-month-bar">'
+      + '    <div class="dcal-month-nav">'
+      + '      <button type="button" class="dcal-nav-btn" data-shift-month="-1" aria-label="上个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>'
+      + '      <div class="dcal-month-label">'
+      + '        <strong>' + year + ' 年 ' + month + ' 月</strong>'
+      + '        <span>' + EN_MONTHS[month - 1] + ' ' + year + '</span>'
+      + '      </div>'
+      + '      <button type="button" class="dcal-nav-btn" data-shift-month="1" aria-label="下个月"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>'
+      + '    </div>'
+      + '    <div class="dcal-month-jumps">'
+      +        quickMonths
+      +        (data.latestMonth && st.month !== data.latestMonth ? '<button type="button" class="dcal-quick-month is-latest" data-jump-month="' + data.latestMonth + '">最近记录</button>' : '')
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="dcal-week-row">' + WEEK_LABELS.map(function(w){ return '<span>周' + w + '</span>'; }).join('') + '</div>'
+      + '  <div class="dcal-grid">' + cells.join('') + '</div>'
+      +    drawerHtml
+      + '  <div class="dcal-mobile-list">'
+      + '    <div class="dcal-mobile-list-head">' + year + ' 年 ' + month + ' 月记录（' + monthEntries.length + '）</div>'
+      +      mobileCards
+      + '  </div>'
+      + '</div>';
+  }
+
+  function renderBoard(tag){
+    if (!calStage) return;
+    var meta = BOARD_META[tag];
+    if (!meta) return;
+    var data = indexBoard(tag);
+    var st = ensureBoardInit(tag, data);
+
+    var monthCount = (data.byMonth[st.month] || []).length;
+    var yearPrefix = st.year + '-';
+    var yearCount = data.dated.filter(function(item){ return item.dateKey.indexOf(yearPrefix) === 0; }).length;
+    var activeDays = Object.keys(data.byDate).length;
+
+    var statValues = tag === 'coffee'
+      ? [String(data.list.length), String(monthCount), String(activeDays)]
+      : [String(data.list.length), String(yearCount), data.latestDate || '—'];
+
+    var statsHtml = meta.statLabels.map(function(lbl, idx){
+      return '<div class="dcal-stat"><b>' + esc(statValues[idx]) + '</b><span>' + esc(lbl) + '</span></div>';
+    }).join('');
+
+    var subLegend = tag === 'coffee'
+      ? '<div class="dcal-tone-legend"><span><i class="dcal-sub-dot"></i>Coffee</span><span><i class="dcal-sub-dot is-rose"></i>奶茶</span></div>'
+      : '';
+
+    calStage.setAttribute('data-board', tag);
+    calStage.innerHTML = ''
+      + '<div class="dcal-head">'
+      + '  <div class="dcal-head-main">'
+      + '    <span class="dcal-kicker">' + meta.kicker + '</span>'
+      + '    <h2 class="dcal-title">' + meta.title + '</h2>'
+      +      subLegend
+      + '  </div>'
+      + '  <div class="dcal-stats">' + statsHtml + '</div>'
+      + '</div>'
+      + (data.list.length ? '' : '<p class="dcal-empty-banner">' + esc(meta.emptyHint) + '</p>')
+      + buildHeatmapHtml(tag, data, st)
+      + buildMonthGridHtml(tag, data, st);
+  }
+
+  var activeTab = 'note';
+
+  function applyFilter(tag, updateHash){
+    if (!tag) tag = 'note';
+    activeTab = tag;
+    var isBoard = (tag === 'coffee' || tag === 'teardown');
+
+    filterBtns.forEach(function(b){
+      var on = b.getAttribute('data-dyn-filter') === tag;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+
+    if (isBoard) {
+      if (noteLayout) noteLayout.hidden = true;
+      if (calStage) {
+        calStage.hidden = false;
+        renderBoard(tag);
+      }
+    } else {
+      if (calStage) calStage.hidden = true;
+      if (noteLayout) noteLayout.hidden = false;
+      var shown = 0;
+      items.forEach(function(el){
+        var match = (el.getAttribute('data-tag') === tag);
+        el.classList.toggle('is-hidden', !match);
+        if (match) shown++;
+      });
+      if (emptyEl) emptyEl.style.display = shown ? 'none' : 'block';
+    }
+
+    if (updateHash && window.history && history.replaceState) {
+      var nextHash = tag === 'note' ? '' : ('#' + tag);
+      var cleanUrl = location.pathname + location.search + nextHash;
+      if (location.pathname + location.search + location.hash !== cleanUrl) {
+        history.replaceState(null, '', cleanUrl);
+      }
+    }
+  }
+
+  if (calStage) {
+    calStage.addEventListener('click', function(e){
+      var openBtn = e.target.closest('[data-open-moment]');
+      if (openBtn) {
+        var idx = parseInt(openBtn.getAttribute('data-open-moment'), 10);
+        if (!isNaN(idx) && typeof openMoment === 'function') openMoment(idx);
+        return;
+      }
+
+      var dayBtn = e.target.closest('[data-open-day]');
+      if (dayBtn) {
+        var dk = dayBtn.getAttribute('data-open-day');
+        var st = boardState[activeTab];
+        if (!st) return;
+        st.selectedDay = (st.selectedDay === dk) ? '' : dk;
+        renderBoard(activeTab);
+        var drawer = document.getElementById('dcalDayDrawer');
+        if (drawer) drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+
+      if (e.target.closest('[data-close-drawer]')) {
+        if (boardState[activeTab]) {
+          boardState[activeTab].selectedDay = '';
+          renderBoard(activeTab);
+        }
+        return;
+      }
+
+      var hmCell = e.target.closest('[data-hm-date]');
+      if (hmCell) {
+        var targetDate = hmCell.getAttribute('data-hm-date');
+        var targetMonth = hmCell.getAttribute('data-hm-month');
+        var stHm = boardState[activeTab];
+        if (!stHm) return;
+        var boardData = indexBoard(activeTab);
+        var dayItems = boardData.byDate[targetDate] || [];
+        var sameMonth = (stHm.month === targetMonth);
+        stHm.month = targetMonth;
+        stHm.year = parseInt(targetMonth.slice(0, 4), 10);
+        stHm.selectedDay = targetDate;
+        renderBoard(activeTab);
+        if (sameMonth && dayItems.length === 1 && typeof openMoment === 'function') {
+          openMoment(dayItems[0].idx);
+        } else {
+          var monthCard = calStage.querySelector('.dcal-month-card');
+          if (monthCard) monthCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        return;
+      }
+
+      var jumpMonthBtn = e.target.closest('[data-jump-month]');
+      if (jumpMonthBtn) {
+        var mk = jumpMonthBtn.getAttribute('data-jump-month');
+        var stJump = boardState[activeTab];
+        if (!stJump || !/^\d{4}-\d{2}$/.test(mk)) return;
+        stJump.month = mk;
+        stJump.year = parseInt(mk.slice(0, 4), 10);
+        stJump.selectedDay = '';
+        renderBoard(activeTab);
+        return;
+      }
+
+      var yearBtn = e.target.closest('[data-cal-year]');
+      if (yearBtn) {
+        var y = parseInt(yearBtn.getAttribute('data-cal-year'), 10);
+        var stY = boardState[activeTab];
+        if (!stY || isNaN(y)) return;
+        stY.year = y;
+        var bData = indexBoard(activeTab);
+        var matchMonth = bData.activeMonths.find(function(m){ return m.indexOf(y + '-') === 0; });
+        stY.month = matchMonth || (y + '-' + stY.month.slice(5, 7));
+        stY.selectedDay = '';
+        renderBoard(activeTab);
+        return;
+      }
+
+      var shiftBtn = e.target.closest('[data-shift-month]');
+      if (shiftBtn) {
+        var delta = parseInt(shiftBtn.getAttribute('data-shift-month'), 10);
+        var stS = boardState[activeTab];
+        if (!stS || isNaN(delta)) return;
+        var p = stS.month.split('-');
+        var shifted = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1 + delta, 1);
+        stS.year = shifted.getFullYear();
+        stS.month = shifted.getFullYear() + '-' + ('0' + (shifted.getMonth() + 1)).slice(-2);
+        stS.selectedDay = '';
+        renderBoard(activeTab);
+      }
+    });
+  }
+
+  filterBtns.forEach(function(b){
+    b.addEventListener('click', function(){
+      applyFilter(b.getAttribute('data-dyn-filter'), true);
+    });
+  });
+
+  function syncFromHash(){
+    var rawHash = String(location.hash || '').replace(/^#/, '');
+    if (rawHash === 'coffee' || rawHash === 'teardown' || rawHash === 'note') {
+      applyFilter(rawHash, false);
+      return;
+    }
+    var momentMatch = rawHash.match(/^moment-(\d+)$/);
+    if (momentMatch) {
+      var idx = parseInt(momentMatch[1], 10);
+      var targetEl = document.getElementById('moment-' + idx);
+      var mTag = targetEl ? targetEl.getAttribute('data-tag') : 'note';
+      if (mTag === 'coffee' || mTag === 'teardown') {
+        var found = ((DYN_CALENDAR_BOARDS && DYN_CALENDAR_BOARDS[mTag]) || []).find(function(item){ return item.idx === idx; });
+        if (found && found.dateKey) {
+          boardState[mTag].month = found.dateKey.slice(0, 7);
+          boardState[mTag].year = parseInt(found.dateKey.slice(0, 4), 10);
+          boardState[mTag].selectedDay = found.dateKey;
+        }
+        applyFilter(mTag, false);
+        if (typeof openMoment === 'function') setTimeout(function(){ openMoment(idx); }, 60);
+        return;
+      }
+      applyFilter('note', false);
+      return;
+    }
+    applyFilter('note', false);
+  }
+
+  syncFromHash();
+
+  var root = document.querySelector('.dynamics-timeline-layout');
+  var sections = root ? Array.prototype.slice.call(root.querySelectorAll('.moment')) : [];
+  var links = root ? Array.prototype.slice.call(root.querySelectorAll('.archive-timeline-index a')) : [];
+  function setActiveLink(id){
+    links.forEach(function(link){
+      var on = link.getAttribute('data-target') === id;
+      link.classList.toggle('active', on);
+      if (on) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  function updateTimeline(){
+    if (!root || root.hidden || !sections.length || !links.length) return;
+    var current = null, marker = Math.min(180, window.innerHeight * 0.28);
+    sections.forEach(function(section){
+      if (!section.classList.contains('is-hidden')) {
+        if (!current) current = section;
+        if (section.getBoundingClientRect().top <= marker) current = section;
+      }
+    });
+    if (current) setActiveLink(current.id);
+  }
+  links.forEach(function(link){
+    link.addEventListener('click', function(){ setActiveLink(link.getAttribute('data-target')); });
+  });
+
+  window.addEventListener('hashchange', syncFromHash);
+  window.addEventListener('scroll', updateTimeline, { passive: true });
+  window.addEventListener('resize', updateTimeline);
+  updateTimeline();
+
+  window.__dynPageCleanup = function(){
+    window.removeEventListener('hashchange', syncFromHash);
+    window.removeEventListener('scroll', updateTimeline);
+    window.removeEventListener('resize', updateTimeline);
+  };
 })();
 </script>
