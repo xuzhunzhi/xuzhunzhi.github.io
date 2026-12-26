@@ -1,3 +1,59 @@
 {
-  "albums": []
+  "albums": [
+    {
+      "name": "2026-12 狐狸群的别墅聚餐",
+      "desc": "",
+      "images": [
+        {
+          "caption": "1000011334_1_1_4535434",
+          "date": "2026-12-18",
+          "src": "/images/新相册 2026-12/my4le6tr_q5mf_6_1000011334_1_1_4535434.webp",
+          "thumb": "/images/新相册 2026-12/my4le6tr_q5mf_6_1000011334_1_1_4535434.thumb.webp",
+          "exifSummary": ""
+        },
+        {
+          "caption": "1000011338_1_1_2711125",
+          "date": "2026-12-18",
+          "src": "/images/新相册 2026-12/my4le6tr_q5mf_5_1000011338_1_1_2711125.webp",
+          "thumb": "/images/新相册 2026-12/my4le6tr_q5mf_5_1000011338_1_1_2711125.thumb.webp",
+          "exifSummary": ""
+        },
+        {
+          "caption": "1000011343_1_1_5140971",
+          "date": "2026-12-18",
+          "src": "/images/新相册 2026-12/my4le6tr_q5mf_4_1000011343_1_1_5140971.webp",
+          "thumb": "/images/新相册 2026-12/my4le6tr_q5mf_4_1000011343_1_1_5140971.thumb.webp",
+          "exifSummary": ""
+        },
+        {
+          "caption": "1000011345_1_1_3251854",
+          "date": "2026-12-18",
+          "src": "/images/新相册 2026-12/my4le6tr_q5mf_3_1000011345_1_1_3251854.webp",
+          "thumb": "/images/新相册 2026-12/my4le6tr_q5mf_3_1000011345_1_1_3251854.thumb.webp",
+          "exifSummary": ""
+        },
+        {
+          "caption": "1000011349_1_1_2826835",
+          "date": "2026-12-19",
+          "src": "/images/新相册 2026-12/my4le6tr_q5mf_2_1000011349_1_1_2826835.webp",
+          "thumb": "/images/新相册 2026-12/my4le6tr_q5mf_2_1000011349_1_1_2826835.thumb.webp",
+          "exifSummary": ""
+        },
+        {
+          "caption": "1000011348_1_1_3593345",
+          "date": "2026-12-18",
+          "src": "/images/新相册 2026-12/my4le6tr_q5mf_1_1000011348_1_1_3593345.webp",
+          "thumb": "/images/新相册 2026-12/my4le6tr_q5mf_1_1000011348_1_1_3593345.thumb.webp",
+          "exifSummary": ""
+        },
+        {
+          "caption": "1000011353_1_1_1799653",
+          "date": "2026-12-19",
+          "src": "/images/新相册 2026-12/my4le6tr_q5mf_0_1000011353_1_1_1799653.webp",
+          "thumb": "/images/新相册 2026-12/my4le6tr_q5mf_0_1000011353_1_1_1799653.thumb.webp",
+          "exifSummary": ""
+        }
+      ]
+    }
+  ]
 }
